@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pages</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;        --fg: #1a1a1a;
+    --muted: #666666;     --card: #f5f5f5;
+    --card-hover: #eaeaea; --border: #dddddd;
+    --accent: #0969da;    --error: #cf222e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;        --fg: #e6edf3;
+      --muted: #8b949e;     --card: #161b22;
+      --card-hover: #1f2630; --border: #30363d;
+      --accent: #58a6ff;    --error: #ff7b72;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1rem;
+    background: var(--bg); color: var(--fg);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; word-break: break-word; }
+  .subtitle { color: var(--muted); font-size: .9rem; margin: 0 0 1.25rem; }
+  .subtitle a { color: var(--accent); }
+  #filter {
+    width: 100%; margin-bottom: 1rem; padding: .6rem .75rem;
+    font: inherit; color: inherit; background: var(--card);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  li a {
+    display: block;
+    padding: .75rem 1rem; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--accent); text-decoration: none;
+  }
+  li a:hover { background: var(--card-hover); }
+  .row {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  }
+  .name { word-break: break-all; }
+  li a:hover .name { text-decoration: underline; }
+  .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .desc {
+    display: block; margin-top: .2rem;
+    color: var(--muted); font-size: .875rem; line-height: 1.4;
+    word-break: break-word;
+  }
+  .desc:empty { display: none; }
+  .status { color: var(--muted); font-size: .9rem; }
+  .status.error { color: var(--error); }
+  li[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Loading…</h1>
+  <p class="subtitle" id="subtitle"></p>
+  <input id="filter" type="search" placeholder="Filter pages…" autocomplete="off" hidden>
+  <ul id="list"></ul>
+  <p class="status" id="status"></p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // Set this if GitHub Pages publishes a branch other than the repo's default
+  // branch (e.g. 'gh-pages'). Leave null to use the default branch.
+  const BRANCH = null;
+
+  // How many HTML files to fetch in parallel while looking for descriptions.
+  const DESCRIPTION_CONCURRENCY = 5;
+
+  // Matches a comment whose content starts with "Description:".
+  // Capture group 1 is the description text (already stripped of the prefix).
+  const DESCRIPTION_RE = /<!--\s*Description:\s*([\s\S]*?)-->/i;
+
+  const titleEl    = document.getElementById('title');
+  const subtitleEl = document.getElementById('subtitle');
+  const listEl     = document.getElementById('list');
+  const statusEl   = document.getElementById('status');
+  const filterEl   = document.getElementById('filter');
+
+  function setStatus(msg, isError = false) {
+    statusEl.textContent = msg;
+    statusEl.classList.toggle('error', isError);
+  }
+
+  /* ---------- 1. Work out owner/repo from the URL bar ---------- */
+  function getRepoFromUrl() {
+    const host = location.hostname;
+    const m = host.match(/^([^.]+)\.github\.io$/i);
+    if (!m) {
+      throw new Error(
+        `This page must be served from <user>.github.io (current host: ${host}).`
+      );
+    }
+    const owner = m[1];
+    const segs = location.pathname.split('/').filter(Boolean);
+    // Project page: /<repo>/…  ·  User/org page: /
+    const repo = segs[0] || `${owner}.github.io`;
+    return { owner, repo, segs };
+  }
+
+  /* ---------- 2. Fetch the file listing from the GitHub API ---------- */
+  async function fetchContents(owner, repo) {
+    const all = [];
+    for (let page = 1; page <= 10; page++) { // 100 files/page, 10 pages max
+      const url = new URL(`https://api.github.com/repos/${owner}/${repo}/contents/`);
+      url.searchParams.set('per_page', '100');
+      url.searchParams.set('page', String(page));
+      if (BRANCH) url.searchParams.set('ref', BRANCH);
+
+      const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          throw new Error(`Repository "${owner}/${repo}" not found — or it is private.`);
+        }
+        if (res.status === 403 || res.status === 429) {
+          const reset = Number(res.headers.get('x-ratelimit-reset'));
+          const when = reset
+            ? new Date(reset * 1000).toLocaleTimeString()
+            : 'an hour from now';
+          throw new Error(`GitHub API rate limit reached (60 requests/hour per IP). Try again after ${when}.`);
+        }
+        throw new Error(`GitHub API returned ${res.status} ${res.statusText}.`);
+      }
+
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error('Unexpected response from the GitHub API.');
+      all.push(...data);
+      if (data.length < 100) break;
+    }
+    return all;
+  }
+
+  /* ---------- 3. Run async jobs with a concurrency limit ---------- */
+  async function runPool(jobs, limit) {
+    let next = 0;
+    const workers = Array.from(
+      { length: Math.min(limit, jobs.length) },
+      async () => {
+        while (next < jobs.length) {
+          const job = jobs[next++];
+          try { await job(); } catch { /* individual failures are non-fatal */ }
+        }
+      }
+    );
+    await Promise.all(workers);
+  }
+
+  /* ---------- 4. Extract the description comment from an HTML page ---------- */
+  async function loadDescription(href) {
+    const signal = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+      ? AbortSignal.timeout(15000)
+      : undefined;
+
+    const res = await fetch(href, { signal });
+    if (!res.ok) return '';
+
+    const text = await res.text();
+    const m = text.match(DESCRIPTION_RE);
+    if (!m) return '';
+
+    return m[1].replace(/\s+/g, ' ').trim();
+  }
+
+  /* ---------- 5. Render the index ---------- */
+  function formatSize(bytes) {
+    if (typeof bytes !== 'number') return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  function applyFilter() {
+    const q = filterEl.value.trim().toLowerCase();
+    let visible = 0;
+    for (const li of listEl.children) {
+      const haystack = (
+        li.querySelector('.name').textContent + ' ' +
+        li.querySelector('.desc').textContent
+      ).toLowerCase();
+      const show = haystack.includes(q);
+      li.hidden = !show;
+      if (show) visible++;
+    }
+    setStatus(q && visible === 0 ? 'No pages match your filter.' : '');
+  }
+
+  function render(owner, repo, segs, items) {
+    // The Pages site root is the first path segment (or "/" for a user page).
+    const base = segs.length
+      ? `${location.origin}/${encodeURIComponent(segs[0])}/`
+      : `${location.origin}/`;
+
+    const pages = items
+      .filter(i => i.type === 'file'
+                && /\.html?$/i.test(i.name)
+                && i.name.toLowerCase() !== 'index.html')
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    titleEl.textContent = `${owner}/${repo}`;
+
+    subtitleEl.textContent = '';
+    const repoLink = document.createElement('a');
+    repoLink.href = `https://github.com/${owner}/${repo}`;
+    repoLink.textContent = 'View repository on GitHub';
+    subtitleEl.append(
+      `${pages.length} page${pages.length === 1 ? '' : 's'} · `,
+      repoLink
+    );
+
+    listEl.textContent = '';
+
+    if (pages.length === 0) {
+      filterEl.hidden = true;
+      setStatus('No HTML files found at the top level of this repository.');
+      return;
+    }
+
+    // --- Phase 1: build the links (and name/size) synchronously ---
+    const frag = document.createDocumentFragment();
+    const jobs = [];
+
+    for (const file of pages) {
+      const href = base + encodeURIComponent(file.name);
+
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      
+      const row = document.createElement('span');
+      row.className = 'row';
+
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = file.name;
+      row.append(name);
+
+      const size = formatSize(file.size);
+      if (size) {
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        meta.textContent = size;
+        row.append(meta);
+      }
+
+      const desc = document.createElement('span');
+      desc.className = 'desc';
+
+      a.append(row, desc);
+      li.append(a);
+      frag.append(li);
+
+      // --- Phase 2 job: fetch this page and fill in its description ---
+      jobs.push(async () => {
+        const text = await loadDescription(href);
+        if (text) {
+          desc.textContent = text;
+          // Re-run the filter so a currently active query sees the new text.
+          if (filterEl.value) applyFilter();
+        }
+      });
+    }
+
+    listEl.append(frag);
+    filterEl.hidden = pages.length < 2;
+    filterEl.value = '';
+    filterEl.oninput = applyFilter;
+
+    // --- Phase 3: load descriptions in the background ---
+    setStatus(`Loading descriptions… 0/${jobs.length}`);
+    let done = 0;
+    const tracked = jobs.map(job => async () => {
+      await job();
+      done++;
+      setStatus(`Loading descriptions… ${done}/${jobs.length}`);
+    });
+
+    runPool(tracked, DESCRIPTION_CONCURRENCY).then(() => setStatus(''));
+  }
+
+  /* ---------- 6. Go ---------- */
+  (async function main() {
+    try {
+      const { owner, repo, segs } = getRepoFromUrl();
+      titleEl.textContent = `${owner}/${repo}`;
+      setStatus('Loading pages…');
+      const items = await fetchContents(owner, repo);
+      render(owner, repo, segs, items);
+    } catch (err) {
+      titleEl.textContent = 'Page index';
+      subtitleEl.textContent = '';
+      listEl.textContent = '';
+      filterEl.hidden = true;
+      setStatus(err.message, true);
+    }
+  })();
+})();
+</script>
+</body>
+</html>
