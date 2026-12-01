@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<!-- Description: Parse a CSS file and see correlations between variables and classes -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CSS Variable & Class Analyzer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            max-width: 1000px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            background-color: #f5f5f7;
+            color: #1d1d1f;
+        }
+        h1 { margin-bottom: 1.5rem; }
+        .card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+        }
+        .input-group {
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid #e5e5ea;
+        }
+        .input-group:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+        .input-row {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 0.5rem;
+            border-radius: 6px;
+            border: 1px solid #d2d2d7;
+            font-size: 1rem;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 0.5rem;
+            border-radius: 6px;
+            border: 1px solid #d2d2d7;
+            font-family: monospace;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+            box-sizing: border-box;
+            resize: vertical;
+        }
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+        select, input[type="file"] {
+            padding: 0.5rem;
+            border-radius: 6px;
+            border: 1px solid #d2d2d7;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 1px solid #e5e5ea;
+        }
+        th { background-color: #f2f2f7; font-weight: 600; }
+        .tag {
+            display: inline-block;
+            background: #e8e8ed;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            margin: 0.2rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+        .count-badge {
+            background: #007aff;
+            color: white;
+            padding: 0.2rem 0.6rem;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+        .count-badge.zero {
+            background: #ff3b30;
+        }
+        .view-toggle {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid #007aff;
+            background: #007aff;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn.secondary {
+            background: white;
+            color: #007aff;
+        }
+        .btn.active {
+            background: #007aff;
+            color: white;
+        }
+        .loader {
+            color: #8e8e93;
+            font-style: italic;
+            margin-top: 0.5rem;
+        }
+        .error-box {
+            background: #fff2f2;
+            border: 1px solid #ff3b30;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 0.75rem;
+        }
+        .error-text {
+            color: #ff3b30;
+            margin-bottom: 0.75rem;
+            font-weight: 500;
+        }
+        .error-actions {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .url-picker {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #f2f2f7;
+            border-radius: 8px;
+        }
+        .url-option {
+            display: block;
+            padding: 0.5rem;
+            margin: 0.25rem 0;
+            background: white;
+            border: 1px solid #d2d2d7;
+            border-radius: 4px;
+            cursor: pointer;
+            word-break: break-all;
+        }
+        .url-option:hover {
+            border-color: #007aff;
+            background: #f0f8ff;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>CSS Variable & Class Analyzer</h1>
+
+    <p>Parse a CSS file and see correlations between variables and classes.</p>
+    
+    <div class="card">
+        <div class="input-group">
+            <label><strong>Upload CSS File</strong></label>
+            <div class="input-row">
+                <input type="file" id="cssFile" accept=".css">
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label><strong>OR: Paste URL (CSS file or Website)</strong></label>
+            <div class="input-row">
+                <input type="text" id="urlInput" placeholder="https://example.com/styles.css or https://example.com">
+                <button class="btn" onclick="handleUrlInput()">Load URL</button>
+            </div>
+            <div id="urlStatus"></div>
+            <div id="urlPickerContainer"></div>
+        </div>
+
+        <div class="input-group">
+            <label><strong>OR: Paste Raw CSS Text</strong></label>
+            <textarea id="rawCssInput" placeholder="Paste your raw CSS code here..."></textarea>
+            <div class="input-row" style="justify-content: flex-end; margin-top: 0.5rem;">
+                <button class="btn" onclick="handleRawCssInput()">Parse Raw CSS</button>
+            </div>
+        </div>
+
+        <div id="stats"></div>
+    </div>
+
+    <div class="card" id="workspace" style="display: none;">
+        <div class="view-toggle">
+            <button class="btn active" onclick="switchView('byVar')">By Variable</button>
+            <button class="btn secondary" onclick="switchView('byClass')">By Class</button>
+        </div>
+
+        <div id="varControls" class="controls">
+            <label>Sort by:</label>
+            <select id="sortSelect" onchange="renderData()">
+                <option value="count-asc">Usage Count (Low to High - Unused first)</option>
+                <option value="count-desc">Usage Count (High to Low)</option>
+                <option value="name-asc">Variable Name (A-Z)</option>
+                <option value="name-desc">Variable Name (Z-A)</option>
+            </select>
+        </div>
+
+        <div id="output"></div>
+    </div>
+
+    <script>
+        const CORS_PROXY = 'https://corsproxy.io/?';
+        let parsedData = {
+            varToClasses: {},
+            classToVars: {}
+        };
+        let currentView = 'byVar';
+
+        // Option 1: File Upload Handler
+        document.getElementById('cssFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            resetUI();
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                processCSS(event.target.result);
+            };
+            reader.readAsText(file);
+        });
+
+        // Option 3: Raw CSS Handler
+        function handleRawCssInput() {
+            const rawCss = document.getElementById('rawCssInput').value.trim();
+            if (!rawCss) return;
+
+            resetUI();
+            processCSS(rawCss);
+        }
+
+        function resetUI() {
+            document.getElementById('urlStatus').innerHTML = '';
+            document.getElementById('urlPickerContainer').innerHTML = '';
+            document.getElementById('workspace').style.display = 'none';
+        }
+
+        function showStatus(msg, isError = false, targetUrl = null) {
+            const status = document.getElementById('urlStatus');
+            if (isError && targetUrl) {
+                const isCssFile = /\.css($|\?)/i.test(targetUrl);
+                
+                let html = `<div class="error-box">
+                    <div class="error-text">${msg}</div>
+                    <div class="error-actions">
+                        <a href="${targetUrl}" target="_blank" class="btn secondary">Open in New Tab</a>`;
+                
+                html += `</div></div>`;
+                status.innerHTML = html;
+            } else {
+                status.innerHTML = `<div class="${isError ? 'error-text' : 'loader'}">${msg}</div>`;
+            }
+        }
+
+        // Option 2: URL Input Handler
+        async function handleUrlInput() {
+            let rawUrl = document.getElementById('urlInput').value.trim();
+            if (!rawUrl) return;
+
+            // Ensure protocol
+            if (!/^https?:\/\//i.test(rawUrl)) {
+                rawUrl = 'https://' + rawUrl;
+            }
+
+            resetUI();
+            showStatus('Fetching URL content...');
+
+            try {
+                if (/\.css($|\?)/i.test(rawUrl)) {
+                    await fetchAndParseCSS(rawUrl);
+                } else {
+                    // Treat as webpage
+                    const proxyUrl = CORS_PROXY + encodeURIComponent(rawUrl);
+                    const res = await fetch(proxyUrl);
+                    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                    const html = await res.text();
+
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const links = doc.querySelectorAll('link[rel="stylesheet"]');
+
+                    let cssUrls = [];
+                    links.forEach(link => {
+                        let href = link.getAttribute('href');
+                        if (href) {
+                            try {
+                                const resolved = new URL(href, rawUrl).href;
+                                cssUrls.push(resolved);
+                            } catch (e) {}
+                        }
+                    });
+
+                    cssUrls = [...new Set(cssUrls)];
+
+                    if (cssUrls.length === 0) {
+                        showStatus('No CSS stylesheets found on this page.', true, rawUrl);
+                    } else if (cssUrls.length === 1) {
+                        showStatus(`Found 1 stylesheet. Loading ${cssUrls[0]}...`);
+                        await fetchAndParseCSS(cssUrls[0]);
+                    } else {
+                        showStatus(`Found ${cssUrls.length} stylesheets. Please select one to parse:`);
+                        renderUrlPicker(cssUrls);
+                    }
+                }
+            } catch (err) {
+                showStatus(`Failed to fetch: ${err.message}. The site may block proxy requests or have strict CORS.`, true, rawUrl);
+            }
+        }
+
+        async function fetchAndParseCSS(url) {
+            showStatus(`Loading CSS from ${url}...`);
+            try {
+                const proxyUrl = CORS_PROXY + encodeURIComponent(url);
+                const res = await fetch(proxyUrl);
+                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                const cssText = await res.text();
+                
+                showStatus('CSS loaded successfully!');
+                processCSS(cssText);
+            } catch (err) {
+                showStatus(`Failed to fetch CSS file: ${err.message}`, true, url);
+            }
+        }
+
+        function renderUrlPicker(urls) {
+            const container = document.getElementById('urlPickerContainer');
+            let html = '<div class="url-picker">';
+            urls.forEach(url => {
+                html += `<div class="url-option" onclick="selectCssUrl('${url}')">${url}</div>`;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function selectCssUrl(url) {
+            document.getElementById('urlPickerContainer').innerHTML = '';
+            fetchAndParseCSS(url);
+        }
+
+        // Core Parsing Logic
+        function processCSS(css) {
+            // Strip comments
+            css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+            const blockRegex = /([^{]+)\{([^}]+)\}/g;
+            let match;
+
+            const varToClasses = {};
+            const classToVars = {};
+
+            // 1. Find ALL declared variables
+            const declRegex = /(--[a-zA-Z0-9_-]+)\s*:/g;
+            let declMatch;
+            while ((declMatch = declRegex.exec(css)) !== null) {
+                const varName = declMatch[1].trim();
+                if (!varToClasses[varName]) {
+                    varToClasses[varName] = new Set();
+                }
+            }
+
+            // 2. Find usages via var(--...)
+            while ((match = blockRegex.exec(css)) !== null) {
+                const selectorsStr = match[1];
+                const declarations = match[2];
+
+                const varMatches = declarations.match(/var\((--[^,\)\s]+)/g);
+                if (!varMatches) continue;
+
+                const variables = varMatches.map(v => v.replace('var(', '').trim());
+
+                const selectors = selectorsStr.split(',');
+                const classes = new Set();
+                selectors.forEach(sel => {
+                    const classMatches = sel.match(/\.([a-zA-Z0-9_-]+)/g);
+                    if (classMatches) {
+                        classMatches.forEach(c => classes.add(c.substring(1)));
+                    }
+                });
+
+                variables.forEach(v => {
+                    if (!varToClasses[v]) varToClasses[v] = new Set();
+                });
+
+                if (classes.size === 0) continue;
+
+                classes.forEach(cls => {
+                    if (!classToVars[cls]) classToVars[cls] = new Set();
+                    variables.forEach(v => {
+                        classToVars[cls].add(v);
+                        varToClasses[v].add(cls);
+                    });
+                });
+            }
+
+            // Convert sets to arrays
+            parsedData.varToClasses = {};
+            for (let v in varToClasses) {
+                parsedData.varToClasses[v] = Array.from(varToClasses[v]);
+            }
+
+            parsedData.classToVars = {};
+            for (let c in classToVars) {
+                parsedData.classToVars[c] = Array.from(classToVars[c]);
+            }
+
+            // Update stats
+            const totalVars = Object.keys(parsedData.varToClasses).length;
+            const unusedVars = Object.values(parsedData.varToClasses).filter(arr => arr.length === 0).length;
+            const totalClasses = Object.keys(parsedData.classToVars).length;
+
+            document.getElementById('stats').innerHTML = `
+                <strong>Summary:</strong> Found 
+                <span class="count-badge">${totalVars}</span> total variables 
+                (<span class="count-badge zero">${unusedVars}</span> unused) across 
+                <span class="count-badge">${totalClasses}</span> classes.
+            `;
+
+            document.getElementById('workspace').style.display = 'block';
+            renderData();
+        }
+
+        function switchView(view) {
+            currentView = view;
+            document.querySelectorAll('.view-toggle .btn').forEach(btn => {
+                if (view === 'byVar' && btn.textContent.includes('Variable')) {
+                    btn.classList.remove('secondary');
+                    btn.classList.add('active');
+                } else if (view === 'byClass' && btn.textContent.includes('Class')) {
+                    btn.classList.remove('secondary');
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                    btn.classList.add('secondary');
+                }
+            });
+            
+            document.getElementById('varControls').style.display = (view === 'byVar') ? 'flex' : 'none';
+            renderData();
+        }
+
+        function renderData() {
+            const output = document.getElementById('output');
+            output.innerHTML = '';
+
+            if (currentView === 'byVar') {
+                renderByVariable();
+            } else {
+                renderByClass();
+            }
+        }
+
+        function renderByVariable() {
+            const sortMode = document.getElementById('sortSelect').value;
+            let vars = Object.keys(parsedData.varToClasses);
+
+            vars.sort((a, b) => {
+                const countA = parsedData.varToClasses[a].length;
+                const countB = parsedData.varToClasses[b].length;
+
+                if (sortMode === 'count-desc') return countB - countA;
+                if (sortMode === 'count-asc') return countA - countB;
+                if (sortMode === 'name-asc') return a.localeCompare(b);
+                if (sortMode === 'name-desc') return b.localeCompare(a);
+            });
+
+            let html = `<table>
+                <tr>
+                    <th>Variable</th>
+                    <th>Usage Count</th>
+                    <th>Classes Using It</th>
+                </tr>`;
+
+            vars.forEach(v => {
+                const classes = parsedData.varToClasses[v];
+                const isUnused = classes.length === 0;
+                const tags = isUnused 
+                    ? '<em style="color: #8e8e93;">None (Unused)</em>' 
+                    : classes.map(c => `<span class="tag">.${c}</span>`).join('');
+                
+                const badgeClass = isUnused ? 'count-badge zero' : 'count-badge';
+
+                html += `<tr>
+                    <td><strong>${v}</strong></td>
+                    <td><span class="${badgeClass}">${classes.length}</span></td>
+                    <td>${tags}</td>
+                </tr>`;
+            });
+
+            html += `</table>`;
+            document.getElementById('output').innerHTML = html;
+        }
+
+        function renderByClass() {
+            let classes = Object.keys(parsedData.classToVars).sort();
+
+            let html = `<table>
+                <tr>
+                    <th>Class Name</th>
+                    <th>Variables Used</th>
+                </tr>`;
+
+            classes.forEach(c => {
+                const vars = parsedData.classToVars[c];
+                const tags = vars.map(v => `<span class="tag">${v}</span>`).join('');
+                html += `<tr>
+                    <td><strong>.${c}</strong></td>
+                    <td>${tags}</td>
+                </tr>`;
+            });
+
+            html += `</table>`;
+            document.getElementById('output').innerHTML = html;
+        }
+    </script>
+</body>
+</html>
