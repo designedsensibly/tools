@@ -11,6 +11,7 @@
     --muted: #666666;     --card: #f5f5f5;
     --card-hover: #eaeaea; --border: #dddddd;
     --accent: #0969da;    --error: #cf222e;
+    --dir: #8250df;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -18,6 +19,7 @@
       --muted: #8b949e;     --card: #161b22;
       --card-hover: #1f2630; --border: #30363d;
       --accent: #58a6ff;    --error: #ff7b72;
+      --dir: #d2a8ff;
     }
   }
   * { box-sizing: border-box; }
@@ -36,18 +38,31 @@
     border: 1px solid var(--border); border-radius: 8px;
   }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-  li a {
+  ul ul { margin-top: .5rem; padding-left: 1rem; border-left: 2px solid var(--border); }
+  li a, li .dirlink {
     display: block;
     padding: .75rem 1rem; border: 1px solid var(--border); border-radius: 8px;
     background: var(--card); color: var(--accent); text-decoration: none;
   }
-  li a:hover { background: var(--card-hover); }
+  li a:hover, li .dirlink:hover { background: var(--card-hover); }
+  li .dirlink {
+    cursor: pointer;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  }
+  li .dirlink .name { color: var(--dir); word-break: break-all; }
+  li .dirlink:hover .name { text-decoration: underline; }
   .row {
     display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
   }
+  .title { font-weight: 600; word-break: break-word; }
   .name { word-break: break-all; }
-  li a:hover .name { text-decoration: underline; }
+  li a:hover .title, li a:hover .name { text-decoration: underline; }
   .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .fname {
+    display: block; margin-top: .1rem;
+    color: var(--muted); font-size: .8rem; word-break: break-all;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
   .desc {
     display: block; margin-top: .2rem;
     color: var(--muted); font-size: .875rem; line-height: 1.4;
@@ -76,12 +91,15 @@
   // branch (e.g. 'gh-pages'). Leave null to use the default branch.
   const BRANCH = null;
 
-  // How many HTML files to fetch in parallel while looking for descriptions.
+  // How many HTML files to fetch in parallel while looking for metadata.
   const DESCRIPTION_CONCURRENCY = 5;
 
   // Matches a comment whose content starts with "Description:".
   // Capture group 1 is the description text (already stripped of the prefix).
   const DESCRIPTION_RE = /<!--\s*Description:\s*([\s\S]*?)-->/i;
+
+  // Matches the <title> element in an HTML document.
+  const TITLE_RE = /<title\b[^>]*>([\s\S]*?)<\/title>/i;
 
   const titleEl    = document.getElementById('title');
   const subtitleEl = document.getElementById('subtitle');
@@ -110,11 +128,11 @@
     return { owner, repo, segs };
   }
 
-  /* ---------- 2. Fetch the file listing from the GitHub API ---------- */
-  async function fetchContents(owner, repo) {
+  /* ---------- 2. Fetch a directory listing from the GitHub API ---------- */
+  async function fetchDir(owner, repo, path) {
     const all = [];
     for (let page = 1; page <= 10; page++) { // 100 files/page, 10 pages max
-      const url = new URL(`https://api.github.com/repos/${owner}/${repo}/contents/`);
+      const url = new URL(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`);
       url.searchParams.set('per_page', '100');
       url.searchParams.set('page', String(page));
       if (BRANCH) url.searchParams.set('ref', BRANCH);
@@ -143,7 +161,51 @@
     return all;
   }
 
-  /* ---------- 3. Run async jobs with a concurrency limit ---------- */
+  /* ---------- 3. Recursively collect the tree of HTML pages ---------- */
+  // Returns an array of nodes:
+  //   { kind: 'file', name, path, size, href }
+  //   { kind: 'dir',  name, path, children: [...] }
+  // Only directories that (transitively) contain at least one HTML page are kept.
+  async function buildTree(owner, repo, basePath, apiPath, displayPrefix) {
+    const items = await fetchDir(owner, repo, apiPath);
+    const nodes = [];
+
+    // Sort entries for stable, natural ordering.
+    items.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    for (const item of items) {
+      if (item.type === 'file' && /\.html?$/i.test(item.name) &&
+          item.name.toLowerCase() !== 'index.html') {
+        nodes.push({
+          kind: 'file',
+          name: item.name,
+          path: item.path,
+          size: item.size,
+          href: basePath + item.path.split('/').map(encodeURIComponent).join('/'),
+        });
+      } else if (item.type === 'dir') {
+        const children = await buildTree(
+          owner, repo, basePath,
+          item.path,
+          displayPrefix ? `${displayPrefix}/${item.name}` : item.name
+        );
+        if (children.length) {
+          nodes.push({ kind: 'dir', name: item.name, path: item.path, children });
+        }
+      }
+    }
+
+    // Put directories before files, each group sorted.
+    nodes.sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    return nodes;
+  }
+
+  /* ---------- 4. Run async jobs with a concurrency limit ---------- */
   async function runPool(jobs, limit) {
     let next = 0;
     const workers = Array.from(
@@ -158,23 +220,43 @@
     await Promise.all(workers);
   }
 
-  /* ---------- 4. Extract the description comment from an HTML page ---------- */
-  async function loadDescription(href) {
+  /* ---------- 5. Extract title + description from an HTML page ---------- */
+  function decodeEntities(str) {
+    return str
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/g, ' ');
+  }
+
+  async function loadMeta(href) {
     const signal = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
       ? AbortSignal.timeout(15000)
       : undefined;
 
     const res = await fetch(href, { signal });
-    if (!res.ok) return '';
+    if (!res.ok) return { title: '', desc: '' };
 
     const text = await res.text();
-    const m = text.match(DESCRIPTION_RE);
-    if (!m) return '';
+    let title = '';
+    let desc = '';
 
-    return m[1].replace(/\s+/g, ' ').trim();
+    const tm = text.match(TITLE_RE);
+    if (tm) {
+      title = decodeEntities(tm[1]).replace(/\s+/g, ' ').trim();
+    }
+
+    const dm = text.match(DESCRIPTION_RE);
+    if (dm) {
+      desc = dm[1].replace(/\s+/g, ' ').trim();
+    }
+
+    return { title, desc };
   }
 
-  /* ---------- 5. Render the index ---------- */
+  /* ---------- 6. Render the index ---------- */
   function formatSize(bytes) {
     if (typeof bytes !== 'number') return '';
     if (bytes < 1024) return `${bytes} B`;
@@ -182,33 +264,157 @@
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
 
+  // Collect all rendered file entries (for filtering / counting).
+  function collectFileEntries(root) {
+    return Array.from(root.querySelectorAll('li.file-entry'));
+  }
+
   function applyFilter() {
     const q = filterEl.value.trim().toLowerCase();
+    const allEntries = collectFileEntries(listEl);
     let visible = 0;
-    for (const li of listEl.children) {
+
+    for (const li of allEntries) {
       const haystack = (
-        li.querySelector('.name').textContent + ' ' +
-        li.querySelector('.desc').textContent
+        (li.dataset.title || '') + ' ' +
+        (li.dataset.desc || '') + ' ' +
+        (li.dataset.name || '')
       ).toLowerCase();
       const show = haystack.includes(q);
       li.hidden = !show;
       if (show) visible++;
     }
+
+    // Hide directories whose entire subtree is filtered out.
+    for (const dir of listEl.querySelectorAll('li.dir-entry')) {
+      const visibleFiles = dir.querySelectorAll('li.file-entry:not([hidden])');
+      dir.hidden = visibleFiles.length === 0;
+    }
+
     setStatus(q && visible === 0 ? 'No pages match your filter.' : '');
   }
 
-  function render(owner, repo, segs, items) {
+  function renderFile(node) {
+    const li = document.createElement('li');
+    li.className = 'file-entry';
+    li.dataset.name = node.name;
+    li.dataset.title = '';
+    li.dataset.desc = '';
+
+    const a = document.createElement('a');
+    a.href = node.href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+
+    const row = document.createElement('span');
+    row.className = 'row';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'title';
+    // Start with the filename; replaced by <title> once loaded.
+    titleSpan.textContent = node.name;
+    row.append(titleSpan);
+
+    const size = formatSize(node.size);
+    if (size) {
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = size;
+      row.append(meta);
+    }
+
+    const desc = document.createElement('span');
+    desc.className = 'desc';
+
+    const fname = document.createElement('span');
+    fname.className = 'fname';
+    fname.textContent = node.name;
+
+    a.append(row, desc, fname);
+    li.append(a);
+
+    li._metaJob = async () => {
+      const meta = await loadMeta(node.href);
+      if (meta.title) {
+        titleSpan.textContent = meta.title;
+        li.dataset.title = meta.title;
+      }
+      if (meta.desc) {
+        desc.textContent = meta.desc;
+        li.dataset.desc = meta.desc;
+      }
+      if (filterEl.value) applyFilter();
+    };
+
+    return li;
+  }
+
+  function renderTree(nodes, parentUl) {
+    for (const node of nodes) {
+      if (node.kind === 'file') {
+        parentUl.append(renderFile(node));
+      } else {
+        const li = document.createElement('li');
+        li.className = 'dir-entry';
+
+        const head = document.createElement('div');
+        head.className = 'dirlink';
+        head.setAttribute('role', 'button');
+        head.tabIndex = 0;
+
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = node.name + '/';
+        head.append(name);
+
+        const count = document.createElement('span');
+        count.className = 'meta';
+        const nFiles = countFiles(node);
+        count.textContent = `${nFiles} page${nFiles === 1 ? '' : 's'}`;
+        head.append(count);
+
+        const sub = document.createElement('ul');
+        renderTree(node.children, sub);
+
+        li.append(head, sub);
+        parentUl.append(li);
+
+        // Navigate into the folder on click.
+        const go = () => {
+          const target = node.children.find(c => c.kind === 'file')
+            || node.children.find(c => c.kind === 'dir');
+          // Prefer a file in this folder; otherwise descend.
+          let pick = node.children.find(c => c.kind === 'file');
+          if (!pick) {
+            let d = node.children.find(c => c.kind === 'dir');
+            while (d && !pick) {
+              pick = d.children.find(c => c.kind === 'file');
+              if (!pick) d = d.children.find(c => c.kind === 'dir');
+            }
+          }
+          if (pick) window.open(pick.href, '_blank', 'noopener,noreferrer');
+        };
+        head.addEventListener('click', go);
+        head.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+        });
+      }
+    }
+  }
+
+  function countFiles(node) {
+    if (node.kind === 'file') return 1;
+    return node.children.reduce((sum, c) => sum + countFiles(c), 0);
+  }
+
+  function render(owner, repo, segs, tree) {
     // The Pages site root is the first path segment (or "/" for a user page).
     const base = segs.length
       ? `${location.origin}/${encodeURIComponent(segs[0])}/`
       : `${location.origin}/`;
+    void base;
 
-    const pages = items
-      .filter(i => i.type === 'file'
-                && /\.html?$/i.test(i.name)
-                && i.name.toLowerCase() !== 'index.html')
-      .sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    const totalPages = countFiles({ kind: 'dir', children: tree });
 
     titleEl.textContent = `${owner}/${repo}`;
 
@@ -217,90 +423,46 @@
     repoLink.href = `https://github.com/${owner}/${repo}`;
     repoLink.textContent = 'View repository on GitHub';
     subtitleEl.append(
-      `${pages.length} page${pages.length === 1 ? '' : 's'} · `,
+      `${totalPages} page${totalPages === 1 ? '' : 's'} · `,
       repoLink
     );
 
     listEl.textContent = '';
 
-    if (pages.length === 0) {
+    if (totalPages === 0) {
       filterEl.hidden = true;
-      setStatus('No HTML files found at the top level of this repository.');
+      setStatus('No HTML files found in this repository.');
       return;
     }
 
-    // --- Phase 1: build the links (and name/size) synchronously ---
-    const frag = document.createDocumentFragment();
-    const jobs = [];
-
-    for (const file of pages) {
-      const href = base + encodeURIComponent(file.name);
-
-      const li = document.createElement('li');
-      const a = document.createElement('a');
-      a.href = href;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      
-      const row = document.createElement('span');
-      row.className = 'row';
-
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = file.name;
-      row.append(name);
-
-      const size = formatSize(file.size);
-      if (size) {
-        const meta = document.createElement('span');
-        meta.className = 'meta';
-        meta.textContent = size;
-        row.append(meta);
-      }
-
-      const desc = document.createElement('span');
-      desc.className = 'desc';
-
-      a.append(row, desc);
-      li.append(a);
-      frag.append(li);
-
-      // --- Phase 2 job: fetch this page and fill in its description ---
-      jobs.push(async () => {
-        const text = await loadDescription(href);
-        if (text) {
-          desc.textContent = text;
-          // Re-run the filter so a currently active query sees the new text.
-          if (filterEl.value) applyFilter();
-        }
-      });
-    }
-
-    listEl.append(frag);
-    filterEl.hidden = pages.length < 2;
+    renderTree(tree, listEl);
+    filterEl.hidden = totalPages < 2;
     filterEl.value = '';
     filterEl.oninput = applyFilter;
 
-    // --- Phase 3: load descriptions in the background ---
-    setStatus(`Loading descriptions… 0/${jobs.length}`);
+    // Load titles/descriptions in the background.
+    const entries = collectFileEntries(listEl);
+    const jobs = entries.map(li => li._metaJob);
+
+    setStatus(`Loading page info… 0/${jobs.length}`);
     let done = 0;
     const tracked = jobs.map(job => async () => {
       await job();
       done++;
-      setStatus(`Loading descriptions… ${done}/${jobs.length}`);
+      setStatus(`Loading page info… ${done}/${jobs.length}`);
     });
 
     runPool(tracked, DESCRIPTION_CONCURRENCY).then(() => setStatus(''));
   }
 
-  /* ---------- 6. Go ---------- */
+  /* ---------- 7. Go ---------- */
   (async function main() {
     try {
       const { owner, repo, segs } = getRepoFromUrl();
       titleEl.textContent = `${owner}/${repo}`;
       setStatus('Loading pages…');
-      const items = await fetchContents(owner, repo);
-      render(owner, repo, segs, items);
+      const tree = await buildTree(owner, repo, `${location.origin}/`, '', '');
+      render(owner, repo, segs, tree);
     } catch (err) {
       titleEl.textContent = 'Page index';
       subtitleEl.textContent = '';
