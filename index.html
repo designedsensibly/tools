@@ -193,7 +193,7 @@
   // Returns an array of nodes:
   //   { kind: 'file', name, path, size, href }
   //   { kind: 'dir',  name, path, children: [...] }
-  async function buildTree(owner, repo, apiPath) {
+  async function buildTree(owner, repo, apiPath, base) {
     const items = await fetchDir(owner, repo, apiPath);
     const nodes = [];
 
@@ -208,10 +208,10 @@
           name: item.name,
           path: item.path,
           size: item.size,
-          href: `${location.origin}/${encoded}`,
+          href: base + encoded,   // <-- now includes /<repo>/
         });
       } else if (item.type === 'dir') {
-        const children = await buildTree(owner, repo, item.path);
+        const children = await buildTree(owner, repo, item.path, base);
         if (children.length) {
           nodes.push({ kind: 'dir', name: item.name, path: item.path, children });
         }
@@ -516,10 +516,16 @@
   /* ---------- 8. Go ---------- */
   (async function main() {
     try {
-      const { owner, repo } = getRepoFromUrl();
+      const { owner, repo, segs } = getRepoFromUrl();
       titleEl.textContent = `${owner}/${repo}`;
       setStatus('Loading pages…');
-      const tree = await buildTree(owner, repo, '');
+
+      // Pages site root: /<repo>/ for project pages, / for user pages.
+      const base = segs.length
+        ? `${location.origin}/${encodeURIComponent(segs[0])}/`
+        : `${location.origin}/`;
+
+      const tree = await buildTree(owner, repo, '', base);
       render(owner, repo, tree);
     } catch (err) {
       titleEl.textContent = 'Page index';
