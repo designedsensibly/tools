@@ -241,6 +241,30 @@ select.preset[hidden]{display:none !important}
 .status{font-size:var(--font-size-sm);color:var(--warning);min-height:16px;margin-top:10px;text-align:center}
 .hint{font-size:var(--font-size-xs);color:var(--muted);margin-top:6px;line-height:1.45}
 
+@keyframes flashOutline{
+  0%   { box-shadow:0 0 0 3px var(--success); }
+  100% { box-shadow:0 0 0 3px transparent; }
+}
+.preview-card.flash{animation:flashOutline 1.2s ease-out 2}
+
+/* preview backgrounds used when a color is highly transparent */
+.preview-box.on-light{
+  background-color:#e8e8e8;
+  background-image:
+    linear-gradient(45deg,#cfcfcf 25%,transparent 25%),
+    linear-gradient(-45deg,#cfcfcf 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#cfcfcf 75%),
+    linear-gradient(-45deg,transparent 75%,#cfcfcf 75%);
+}
+.preview-box.on-dark{
+  background-color:#1a1a1a;
+  background-image:
+    linear-gradient(45deg,#2e2e2e 25%,transparent 25%),
+    linear-gradient(-45deg,#2e2e2e 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#2e2e2e 75%),
+    linear-gradient(-45deg,transparent 75%,#2e2e2e 75%);
+}
+
 /* ==========================================================================
    5. MODAL
    ========================================================================== */
@@ -263,6 +287,19 @@ select.preset[hidden]{display:none !important}
 .progress-outer{height:14px;background:#1a1a1a;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:16px}
 .progress-inner{height:100%;width:0%;background:linear-gradient(90deg,var(--success),#00e0a8);transition:width .15s linear}
 .bulk-status{font-size:12.5px;color:var(--info);text-align:center;margin-top:10px;min-height:18px}
+
+/* ---- ask dialog ---- */
+.ask-content{
+  width:min(540px,100%);
+  text-align:center;
+  border:2px solid var(--success);
+  padding:30px 26px;
+}
+.ask-content h2{font-size:24px;margin:0 0 8px;color:var(--success)}
+.ask-content .ask-sub{font-size:14px;color:var(--muted);margin:0}
+#askInput{font-size:18px;padding:12px 14px;text-align:center;margin-top:18px}
+#askDone{font-size:16px;padding:12px 34px;margin-top:18px}
+#askDone:disabled{opacity:.45;cursor:not-allowed}
 
 /* ==========================================================================
    6. LIST BOXES (bulk editor)
@@ -318,19 +355,21 @@ select.preset[hidden]{display:none !important}
 
   <div class="layout">
     <!-- ================= CONTROLS ================= -->
-    <section class="card">
+    <section class="card" id="controlsCard">
 
-      <div class="lbl" style="margin-bottom:6px">URL:</div>
-      <div class="row">
-        <input id="url" type="text" placeholder="https://example.com" autocomplete="off">
-        <button id="pasteBtn" class="primary">Paste</button>
-      </div>
-      <div class="row" style="margin-top:6px">
-        <button id="openLinkBtn" class="link">Open Link</button>
-        <button id="testBtn" class="link">Test Image</button>
+      <div id="secUrl">
+        <div class="lbl" style="margin-bottom:6px">URL:</div>
+        <div class="row">
+          <input id="url" type="text" placeholder="https://example.com" autocomplete="off">
+          <button id="pasteBtn" class="primary">Paste</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button id="openLinkBtn" class="link">Open Link</button>
+          <button id="testBtn" class="link">Test Image</button>
+        </div>
       </div>
 
-      <div class="colors">
+      <div class="colors" id="secColors">
         <!-- FOREGROUND -->
         <div class="col">
           <div class="lbl center" style="margin-bottom:8px">Foreground</div>
@@ -362,11 +401,11 @@ select.preset[hidden]{display:none !important}
 
       <hr class="sep">
 
-      <div class="row wraprow">
+      <div class="row wraprow" id="secRound">
         <label class="check"><input type="checkbox" id="roundChk" checked> Round Corners?</label>
       </div>
 
-      <div style="margin-top:16px">
+      <div style="margin-top:16px" id="secSize">
         <div class="lbl" style="margin-bottom:6px">Target Size</div>
         <input type="range" id="sizeSlider" min="10" max="400" value="120">
         <div id="sizeLbl" class="small center muted">TARGET SIZE: 1200px</div>
@@ -374,14 +413,16 @@ select.preset[hidden]{display:none !important}
 
       <hr class="sep">
 
-      <div class="lbl" style="margin-bottom:8px">Embed Logo</div>
-      <div class="row wraprow">
-        <button id="imgBtn" class="primary">Set Image Insert</button>
-        <button id="imgClear" class="danger" style="display:none">X</button>
-        <label class="check" id="monoWrap" style="display:none">
-          <input type="checkbox" id="monoChk"> Monochrome?
-        </label>
-        <input type="file" id="fileInput" accept="image/*" hidden>
+      <div id="secLogo">
+        <div class="lbl" style="margin-bottom:8px">Embed Logo</div>
+        <div class="row wraprow">
+          <button id="imgBtn" class="primary">Set Image Insert</button>
+          <button id="imgClear" class="danger" style="display:none">X</button>
+          <label class="check" id="monoWrap" style="display:none">
+            <input type="checkbox" id="monoChk"> Monochrome?
+          </label>
+          <input type="file" id="fileInput" accept="image/*" hidden>
+        </div>
       </div>
 
       <hr class="sep">
@@ -407,7 +448,7 @@ select.preset[hidden]{display:none !important}
         <input type="file" id="paletteFile" accept=".csv,.xlsx,.xls,.txt" hidden>
       </div>
 
-      <div class="row" style="margin-bottom:12px">
+      <div class="row" style="margin-bottom:12px" id="secBulk">
         <button id="bulkOpenBtn" class="ghost">Bulk Generate…</button>
       </div>
 
@@ -491,6 +532,18 @@ select.preset[hidden]{display:none !important}
     <div class="row" style="justify-content:center;margin-top:16px">
       <button id="bulkGo" class="success">Generate QR Codes</button>
       <button id="bulkClose" class="secondary">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ASK-FOR-URL DIALOG (un-closeable) ================= -->
+<div class="modal" id="askModal">
+  <div class="modal-content ask-content">
+    <h2>Enter the URL to encode</h2>
+    <p class="ask-sub">Type the address, then press <strong>Done</strong>.</p>
+    <input type="text" id="askInput" placeholder="https://example.com" autocomplete="off">
+    <div>
+      <button id="askDone" class="success" disabled>Done</button>
     </div>
   </div>
 </div>
@@ -855,6 +908,102 @@ select.preset[hidden]{display:none !important}
   }
 
   /* =========================================================
+     Page parameters (?query or #hash — both work)
+     ========================================================= */
+  /** Merge the query string and the hash fragment into one URLSearchParams. */
+  function parsePageParams() {
+    const params = new URLSearchParams(location.search || "");
+    const rawHash = String(location.hash || "").replace(/^#/, "");
+    if (rawHash) {
+      const hashParams = new URLSearchParams(rawHash);
+      hashParams.forEach((value, key) => params.set(key, value));
+    }
+    return params;
+  }
+
+  /* ---------------- hide= sections ---------------- */
+  function applyHide(value) {
+    const map = {
+      u: ["secUrl"],        // URL input + Paste / Open Link / Test Image
+      c: ["secColors"],     // foreground, background, swap, opacity sliders
+      r: ["secRound"],      // round corners checkbox
+      s: ["secSize"],       // target size slider
+      l: ["secLogo"],       // embed logo section
+      p: ["palettePanel"],  // colour palette section
+      b: ["secBulk"],       // bulk generate button
+    };
+    const seen = new Set();
+    String(value == null ? "" : value).split("").forEach((ch) => {
+      const key = ch.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      const ids = map[key];
+      if (!ids) return;
+      ids.forEach((id) => {
+        const el = $(id);
+        if (el) el.hidden = true;
+      });
+    });
+    tidySeparators($("controlsCard"));
+  }
+
+  /** Hide separators that would end up doubled, dangling or leading. */
+  function tidySeparators(card) {
+    if (!card) return;
+    let prevVisible = null;
+    Array.prototype.forEach.call(card.children, (el) => {
+      const visible = !el.hidden && getComputedStyle(el).display !== "none";
+      if (!visible) return;
+      if (el.tagName === "HR") {
+        if (!prevVisible || prevVisible.tagName === "HR") {
+          el.hidden = true;
+          return;
+        }
+      }
+      prevVisible = el;
+    });
+    if (prevVisible && prevVisible.tagName === "HR") prevVisible.hidden = true;
+  }
+
+  /* ---------------- url / fg / bg / round / size ---------------- */
+  function applyParamOverrides(params) {
+    const url = params.get("url");
+    if (url != null && url !== "") urlInput.value = url;
+
+    const fg = params.get("fg");
+    if (fg != null && fg !== "") {
+      const p = parseHexColor(fg);
+      if (p) {
+        setColorInputs(fgHex, fgColor, p.hex);
+        fgAlpha.value = alphaToSlider(p.alpha);
+      }
+    }
+
+    const bg = params.get("bg");
+    if (bg != null && bg !== "") {
+      const p = parseHexColor(bg);
+      if (p) {
+        setColorInputs(bgHex, bgColor, p.hex);
+        bgAlpha.value = alphaToSlider(p.alpha);
+      }
+    }
+
+    const round = params.get("round");
+    if (round === "0") roundChk.checked = false;
+    else if (round === "1") roundChk.checked = true;
+
+    const size = params.get("size");
+    if (size != null && size !== "") {
+      const n = parseInt(size, 10);
+      if (!isNaN(n)) sizeSlider.value = String(Math.max(10, Math.min(400, n)));
+    }
+
+    updateAlphaLabels();
+    updateSizeLabel();
+    state.lastKey = "";
+  }
+
+  /* =========================================================
      Palette — storage, UI, parsing
      ========================================================= */
   const paletteSwatches = $("paletteSwatches");
@@ -971,7 +1120,7 @@ select.preset[hidden]{display:none !important}
   }
 
   function setPalette(colors, source) {
-    state.palette = ensureTransparent(colors);   // <-- was: colors.slice()
+    state.palette = ensureTransparent(colors);
     state.lastKey = "";
     renderSwatches();
     rebuildPresetSelect(fgPreset, "fg");
@@ -1368,6 +1517,7 @@ select.preset[hidden]{display:none !important}
       });
       state.lastResult = res;
       showPreview(res);
+      updatePreviewBackdrop();
     } catch (err) {
       console.error(err);
       setStatus("Generation failed: " + err.message);
@@ -1398,6 +1548,37 @@ select.preset[hidden]{display:none !important}
     sizeSelect.disabled = false;
     saveBtn.disabled = false;
     copyBtn.disabled = false;
+  }
+
+  function updatePreviewBackdrop() {
+    // threshold: 20% of 255
+    const LOW = 0.20 * 255;
+
+    const fgP = parseHexColor(fgHex.value);
+    const bgP = parseHexColor(bgHex.value);
+    const fgA = alphaFromSlider(fgAlpha.value);
+    const bgA = alphaFromSlider(bgAlpha.value);
+
+    // only change the backdrop when one of them is quite transparent
+    if (fgA >= LOW && bgA >= LOW) {
+      previewBox.classList.remove("on-light", "on-dark");
+      return;
+    }
+
+    // pick the more opaque color to decide light vs. dark backdrop
+    const pick = (fgA >= bgA) ? { p: fgP, a: fgA } : { p: bgP, a: bgA };
+    if (!pick.p) {
+      previewBox.classList.remove("on-light", "on-dark");
+      return;
+    }
+
+    const [r, g, b] = hexToRGB(pick.p.hex);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+    // dark color -> light backdrop; light color -> dark backdrop
+    const useLight = lum < 0.5;
+    previewBox.classList.toggle("on-light", useLight);
+    previewBox.classList.toggle("on-dark", !useLight);
   }
 
   function currentCanvas() {
@@ -1613,6 +1794,47 @@ select.preset[hidden]{display:none !important}
   });
 
   $("paletteClearBtn").addEventListener("click", clearPalette);
+
+  /* =========================================================
+     Ask-for-URL dialog (un-closeable)
+     ========================================================= */
+  const askModal = $("askModal");
+  const askInput = $("askInput");
+  const askDone  = $("askDone");
+
+  function openAskDialog(prefill) {
+    askInput.value = prefill || "";
+    askDone.disabled = !askInput.value.trim();
+    askModal.classList.add("open");
+    setTimeout(() => askInput.focus(), 60);
+  }
+
+  askInput.addEventListener("input", () => {
+    askDone.disabled = !askInput.value.trim();
+  });
+
+  askInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !askDone.disabled) askDone.click();
+  });
+
+  askDone.addEventListener("click", () => {
+    const v = askInput.value.trim();
+    if (!v) return;
+    urlInput.value = v;
+    state.lastKey = "";
+    askModal.classList.remove("open");
+    render();
+
+    // "jump" to the generated image
+    const card = document.querySelector(".preview-card");
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.remove("flash");
+      void card.offsetWidth;      // restart the animation
+      card.classList.add("flash");
+      setTimeout(() => card.classList.remove("flash"), 2800);
+    }
+  });
 
   /* =========================================================
      Bulk generation
@@ -1890,7 +2112,16 @@ select.preset[hidden]{display:none !important}
     rebuildPresetSelect(bgPreset, "bg");
     updateBulkSummary();
 
-    const params = new URLSearchParams(location.search);
+    // Works for both "?param=…" and "#param=…" (hash wins on conflicts).
+    const params = parsePageParams();
+
+    // 1) hide the requested sections
+    applyHide(params.get("hide"));
+
+    // 2) apply explicit values immediately (also covers the no-palette case)
+    applyParamOverrides(params);
+
+    // 3) load the palette (its defaults may replace fg/bg …)
     const paletteParam = params.get("palette");
     if (paletteParam) {
       try {
@@ -1899,9 +2130,18 @@ select.preset[hidden]{display:none !important}
         console.error(err);
         setPaletteStatus("Could not load palette: " + err.message, true);
       }
+      // … so re-apply the explicit values on top of the palette defaults
+      applyParamOverrides(params);
+      state.lastKey = "";
     }
 
-    urlInput.focus();
+    // 4) optional un-closeable "ask for the URL" dialog
+    if (params.has("ask")) {
+      openAskDialog(params.get("url") || "");
+    } else {
+      urlInput.focus();
+    }
+
     scheduleRender();
   })();
 })();
