@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<!-- Description: Find combinations of CSV column values that sum to a target amount. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Total — CSV Combination Search</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px; color: #1f2937; background: #eef1f5;
+  }
+  .app { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { margin: 0 0 14px; color: #6b7280; font-size: 13px; }
+
+  .panel {
+    background: #fff; border: 1px solid #d7dde5; border-radius: 8px;
+    padding: 12px; margin-bottom: 12px;
+  }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .muted { color: #6b7280; font-size: 13px; word-break: break-all; }
+
+  .btn {
+    font: inherit; padding: 7px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid #c9d2dd; background: #fff; color: #1f2937;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover:not(:disabled) { background: #f1f5f9; border-color: #b6c2d1; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+  .btn.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
+
+  /* column chooser */
+  .cols { display: flex; gap: 12px; align-items: stretch; }
+  .col-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .col-side > span { font-size: 12px; font-weight: 600; color: #4b5563; text-transform: uppercase; letter-spacing: .03em; }
+  .col-side select {
+    width: 100%; height: 170px; padding: 4px; font: inherit;
+    border: 1px solid #c9d2dd; border-radius: 6px; background: #fff; outline: none;
+  }
+  .col-side select:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+  .col-mid { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .col-mid .btn { width: 112px; }
+
+  /* options */
+  .options input[type=text] {
+    font: inherit; padding: 7px 10px; width: 190px;
+    border: 1px solid #c9d2dd; border-radius: 6px; outline: none;
+  }
+  .options input[type=text]:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+  .combo-label { text-align: center; font-weight: 600; margin: 4px 0 10px; }
+
+  .actions { justify-content: center; margin-bottom: 14px; }
+  .actions .btn { min-width: 130px; }
+
+  .progress-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .progress { flex: 1; height: 16px; background: #e3e8ee; border: 1px solid #d7dde5; border-radius: 8px; overflow: hidden; }
+  #progressBar { height: 100%; width: 0%; background: linear-gradient(90deg, #60a5fa, #2563eb); transition: width .12s linear; }
+  #progressLabel { font-variant-numeric: tabular-nums; font-size: 13px; color: #4b5563; min-width: 175px; text-align: right; }
+
+  .panel-title { font-size: 12px; font-weight: 600; color: #4b5563; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 8px; }
+  #results {
+    margin: 0; padding: 10px; background: #0f172a; color: #e2e8f0; border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+    font-size: 12px; line-height: 1.5; height: 290px; overflow: auto; white-space: pre;
+  }
+  .save-row { justify-content: flex-end; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Find Total</h1>
+  <p class="sub">Find combinations of CSV column values that sum to a target amount.</p>
+
+  <!-- file -->
+  <section class="panel row">
+    <button id="pickBtn" class="btn primary">Select CSV</button>
+    <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+    <span id="fileLabel" class="muted">No file selected</span>
+  </section>
+
+  <!-- columns -->
+  <section class="panel cols">
+    <div class="col-side">
+      <span>Available</span>
+      <select id="available" multiple size="8"></select>
+    </div>
+    <div class="col-mid">
+      <button id="addBtn" class="btn">Add &rarr;</button>
+      <button id="removeBtn" class="btn">&larr; Remove</button>
+    </div>
+    <div class="col-side">
+      <span>Columns to include</span>
+      <select id="selected" multiple size="8"></select>
+    </div>
+  </section>
+
+  <!-- options -->
+  <section class="panel row options">
+    <label for="target">Target amount:</label>
+    <input id="target" type="text" inputmode="decimal" placeholder="e.g. 1234.56" autofocus>
+    <label class="check"><input type="checkbox" id="sequential"> Sequential (consecutive rows only)</label>
+  </section>
+
+  <div id="comboLabel" class="combo-label">0 possible combinations</div>
+
+  <div class="row actions">
+    <button id="runBtn" class="btn primary">RUN</button>
+    <button id="cancelBtn" class="btn" disabled>Cancel</button>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress"><div id="progressBar"></div></div>
+    <span id="progressLabel">0 / 0</span>
+  </div>
+
+  <!-- results -->
+  <section class="panel">
+    <div class="panel-title">Results</div>
+    <pre id="results"></pre>
+    <div class="row save-row">
+      <button id="saveJsonBtn" class="btn">Save JSON</button>
+      <button id="saveTxtBtn" class="btn">Save TXT</button>
+    </div>
+  </section>
+</div>
+
+<!-- =====================================================================
+     Web Worker source (kept inline so the whole app is one file)
+     ===================================================================== -->
+<script id="worker-src" type="text/js-worker">
+'use strict';
+
+var BATCH_MASK = 8191;      // report progress roughly every 8k combinations
+var MAX_RESULTS = 100000;   // safety cap per column
+
+self.onmessage = function (e) {
+  var msg = e.data;
+  if (msg && msg.type === 'run') run(msg);
+};
+
+function run(msg) {
+  var target = msg.target;
+  var zero = (typeof target === 'bigint') ? 0n : 0;
+  var sequential = !!msg.sequential;
+
+  var state = { done: 0 };
+  var lastTime = 0;
+  state.report = function () {
+    var now = Date.now();
+    if (now - lastTime >= 80) {
+      lastTime = now;
+      self.postMessage({ type: 'progress', done: state.done });
+    }
+  };
+
+  for (var ci = 0; ci < msg.columns.length; ci++) {
+    var values = msg.columns[ci].values;
+    var n = values.length;
+
+    // Values are homogeneous (all Number or all BigInt), so zero works for both.
+    var allNonNeg = true;
+    for (var i = 0; i < n; i++) {
+      if (values[i] < zero) { allNonNeg = false; break; }
+    }
+
+    var before = state.done;
+    var res;
+
+    if (n === 0) {
+      res = { results: [], truncated: false };
+    } else if (sequential) {
+      res = searchSequential(values, target, zero, allNonNeg, state);
+    } else {
+      res = searchAll(values, target, zero, allNonNeg, state);
+    }
+
+    self.postMessage({
+      type: 'column',
+      index: ci,
+      attempted: state.done - before,
+      results: res.results,
+      truncated: res.truncated
+    });
+  }
+
+  self.postMessage({ type: 'done' });
+}
+
+/* -------- sequential mode: only consecutive rows -------- */
+function searchSequential(values, target, zero, allNonNeg, state) {
+  var n = values.length;
+  var results = [];
+  var truncated = false;
+
+  for (var start = 0; start < n; start++) {
+    var total = zero;
+    for (var end = start; end < n; end++) {
+      total = total + values[end];
+      state.done++;
+      if ((state.done & BATCH_MASK) === 0) state.report();
+
+      if (total === target) {
+        if (results.length < MAX_RESULTS) {
+          var combo = [];
+          for (var k = start; k <= end; k++) combo.push(k);
+          results.push(combo);
+        } else {
+          truncated = true;
+        }
+      } else if (allNonNeg && total > target) {
+        break; // remaining values are >= 0, so the sum can only grow
+      }
+    }
+  }
+  return { results: results, truncated: truncated };
+}
+
+/* -------- non-sequential mode: every non-empty subset -------- */
+function searchAll(values, target, zero, allNonNeg, state) {
+  var n = values.length;
+  var results = [];
+  var truncated = false;
+  var stack = [];
+
+  function rec(start, sum) {
+    for (var i = start; i < n; i++) {
+      var s = sum + values[i];
+      state.done++;
+      if ((state.done & BATCH_MASK) === 0) state.report();
+
+      if (s === target) {
+        if (results.length < MAX_RESULTS) {
+          stack.push(i);
+          results.push(stack.slice());
+          stack.pop();
+        } else {
+          truncated = true;
+        }
+      }
+
+      if (!(allNonNeg && s > target)) {
+        stack.push(i);
+        rec(i + 1, s);
+        stack.pop();
+      }
+    }
+  }
+
+  rec(0, zero);
+  return { results: results, truncated: truncated };
+}
+</script>
+
+<!-- =====================================================================
+     Main application
+     ===================================================================== -->
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+     DOM references
+     ------------------------------------------------------------------ */
+  const $ = (id) => document.getElementById(id);
+  const fileInput   = $('fileInput');
+  const pickBtn     = $('pickBtn');
+  const fileLabel   = $('fileLabel');
+  const available   = $('available');
+  const selected    = $('selected');
+  const addBtn      = $('addBtn');
+  const removeBtn   = $('removeBtn');
+  const targetInput = $('target');
+  const seqCheck    = $('sequential');
+  const comboLabel  = $('comboLabel');
+  const runBtn      = $('runBtn');
+  const cancelBtn   = $('cancelBtn');
+  const progressBar = $('progressBar');
+  const progressLbl = $('progressLabel');
+  const resultsEl   = $('results');
+  const saveTxtBtn  = $('saveTxtBtn');
+  const saveJsonBtn = $('saveJsonBtn');
+
+  const DISPLAY_CAP = 2000;      // max combinations shown in the results pane per column
+  const MAX_RESULTS = 100000;    // must match the worker
+
+  /* ------------------------------------------------------------------
+     Application state
+     ------------------------------------------------------------------ */
+  const state = {
+    headers: [],
+    rows: [],
+    fileName: '',
+    columnData: [],   // per column index: { idxs, strs, maxDecimals }
+    worker: null,
+    running: false,
+    lines: [],
+    jsonData: null,
+    resultsText: '',
+    targetDisplay: '',
+    grandTotal: 0,
+    runColumns: []    // [{ colIndex, name, data }]
+  };
+
+  /* ------------------------------------------------------------------
+     Worker plumbing
+     ------------------------------------------------------------------ */
+  const workerUrl = URL.createObjectURL(new Blob(
+    [document.getElementById('worker-src').textContent],
+    { type: 'text/javascript' }
+  ));
+
+  /* ------------------------------------------------------------------
+     CSV parsing
+     ------------------------------------------------------------------ */
+  function detectDelimiter(text) {
+    const counts = { ',': 0, ';': 0, '\t': 0, '|': 0 };
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '"') { inQuotes = !inQuotes; continue; }
+      if (!inQuotes) {
+        if (c === '\n' || c === '\r') break;
+        if (c in counts) counts[c]++;
+      }
+    }
+    let best = ',', bestN = 0;
+    for (const k in counts) if (counts[k] > bestN) { bestN = counts[k]; best = k; }
+    return best;
+  }
+
+  function parseCSV(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // strip BOM
+    const delim = detectDelimiter(text);
+    const rows = [];
+    let row = [], field = '', inQuotes = false, i = 0;
+    const n = text.length;
+
+    while (i < n) {
+      const c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"') { inQuotes = true; i++; continue; }
+      if (c === delim) { row.push(field); field = ''; i++; continue; }
+      if (c === '\r') {
+        if (text[i + 1] === '\n') i++;
+        row.push(field); field = ''; rows.push(row); row = []; i++; continue;
+      }
+      if (c === '\n') {
+        row.push(field); field = ''; rows.push(row); row = []; i++; continue;
+      }
+      field += c; i++;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  /* ------------------------------------------------------------------
+     Numeric helpers — exact decimal arithmetic via scaled BigInt
+     ------------------------------------------------------------------ */
+  const NUM_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+  const DEC_RE = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
+
+  /** Clean a raw cell; returns a canonical numeric string or null. */
+  function cleanNumberString(raw) {
+    if (raw == null) return null;
+    const s = String(raw).trim().replace(/[,$\s]/g, '');
+    if (s === '' || !NUM_RE.test(s)) return null;
+    return s;
+  }
+
+  /** How many decimal places this number needs to be represented exactly. */
+  function decimalsNeeded(s) {
+    const m = DEC_RE.exec(s);
+    if (!m) return 0;
+    const fracLen = (m[3] || '').length;
+    const exp = m[4] ? parseInt(m[4], 10) : 0;
+    return Math.max(0, fracLen - exp);
+  }
+
+  /** Convert a numeric string into an integer scaled by 10^scale. */
+  function toScaledBigInt(s, scale) {
+    const m = DEC_RE.exec(s);
+    const neg = m[1] === '-';
+    const intPart = m[2] || '';
+    const fracPart = m[3] || '';
+    const exp = m[4] ? parseInt(m[4], 10) : 0;
+
+    let digits = (intPart + fracPart).replace(/^0+/, '');
+    if (digits === '') return 0n;
+
+    const pow = exp - fracPart.length + scale;
+    let v = BigInt(digits);
+    if (pow > 0) v *= 10n ** BigInt(pow);
+    else if (pow < 0) v /= 10n ** BigInt(-pow); // scale guarantees this never truncates
+    return neg ? -v : v;
+  }
+
+  /** Render a scaled integer back as a decimal string. */
+  function formatScaled(v, scale) {
+    const neg = v < 0n;
+    let s = (neg ? -v : v).toString();
+    if (scale > 0) {
+      if (s.length <= scale) s = '0'.repeat(scale - s.length + 1) + s;
+      s = s.slice(0, s.length - scale) + '.' + s.slice(s.length - scale);
+    }
+    return (neg ? '-' : '') + s;
+  }
+
+  function countCombos(n, sequential) {
+    if (sequential) return n * (n + 1) / 2;
+    if (n === 0) return 0;
+    if (n <= 1023) return Math.pow(2, n) - 1;
+    return Infinity;
+  }
+
+  function formatCount(x) {
+    if (!isFinite(x)) return 'more than 10^308';
+    if (x < 1e15) return Math.round(x).toLocaleString('en-US');
+    return x.toExponential(4);
+  }
+
+  /* ------------------------------------------------------------------
+     Column data (cached, computed lazily)
+     ------------------------------------------------------------------ */
+  function getColumnData(colIndex) {
+    if (state.columnData[colIndex]) return state.columnData[colIndex];
+
+    const idxs = [], strs = [];
+    let maxDecimals = 0;
+
+    for (let r = 0; r < state.rows.length; r++) {
+      const s = cleanNumberString(state.rows[r][colIndex]);
+      if (s === null) continue;
+      const d = decimalsNeeded(s);
+      if (d > maxDecimals) maxDecimals = d;
+      idxs.push(r);
+      strs.push(s);
+    }
+
+    const data = { idxs, strs, maxDecimals };
+    state.columnData[colIndex] = data;
+    return data;
+  }
+
+  function getSelectedColumns() {
+    return Array.from(selected.options).map((o) => Number(o.value));
+  }
+
+  /* ------------------------------------------------------------------
+     File loading
+     ------------------------------------------------------------------ */
+  pickBtn.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onerror = () => alert('Could not read the file.');
+    reader.onload = () => {
+      const rows = parseCSV(String(reader.result));
+      if (!rows.length) { alert('The CSV file is empty.'); return; }
+
+      const rawHeader = rows[0];
+      const seen = new Map();
+      state.headers = rawHeader.map((h, i) => {
+        let name = (h || '').trim();
+        if (name === '') name = 'Column ' + (i + 1);
+        const c = (seen.get(name) || 0) + 1;
+        seen.set(name, c);
+        return c > 1 ? name + ' (' + c + ')' : name;
+      });
+      state.rows = rows.slice(1).filter((r) => r.length > 1 || (r[0] || '') !== '');
+      state.fileName = file.name;
+      state.columnData = [];
+
+      fileLabel.textContent = file.name + ' — ' +
+        state.rows.length.toLocaleString('en-US') + ' rows, ' +
+        state.headers.length + ' columns';
+      fileLabel.style.color = '#1f2937';
+
+      available.innerHTML = '';
+      selected.innerHTML = '';
+      state.headers.forEach((name, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = name;
+        available.appendChild(opt);
+      });
+
+      updateComboCount();
+    };
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  /* ------------------------------------------------------------------
+     Column chooser
+     ------------------------------------------------------------------ */
+  function moveSelected(fromEl, toEl) {
+    const chosen = Array.from(fromEl.selectedOptions);
+    const existing = new Set(Array.from(toEl.options).map((o) => o.value));
+    for (const opt of chosen) {
+      if (existing.has(opt.value)) continue;
+      const copy = document.createElement('option');
+      copy.value = opt.value;
+      copy.textContent = opt.textContent;
+      toEl.appendChild(copy);
+    }
+    for (const opt of chosen) fromEl.removeChild(opt);
+    updateComboCount();
+  }
+
+  addBtn.addEventListener('click', () => moveSelected(available, selected));
+  removeBtn.addEventListener('click', () => moveSelected(selected, available));
+
+  available.addEventListener('dblclick', () => moveSelected(available, selected));
+  selected.addEventListener('dblclick', () => moveSelected(selected, available));
+
+  targetInput.addEventListener('input', updateComboCount);
+  seqCheck.addEventListener('change', updateComboCount);
+
+  /* ------------------------------------------------------------------
+     Combination counter
+     ------------------------------------------------------------------ */
+  function updateComboCount() {
+    const cols = getSelectedColumns();
+    if (!state.rows.length || !cols.length) {
+      comboLabel.textContent = '0 possible combinations';
+      return;
+    }
+    const sequential = seqCheck.checked;
+    let total = 0;
+    for (const c of cols) {
+      total += countCombos(getColumnData(c).idxs.length, sequential);
+      if (!isFinite(total)) break;
+    }
+    comboLabel.textContent = formatCount(total) + ' possible combinations';
+  }
+
+  /* ------------------------------------------------------------------
+     Progress helpers
+     ------------------------------------------------------------------ */
+  function setProgress(done, total, suffix) {
+    const pct = total > 0 && isFinite(total) ? Math.min(100, (done / total) * 100) : 0;
+    progressBar.style.width = pct + '%';
+    progressLbl.textContent =
+      formatCount(done) + ' / ' + formatCount(total) + (suffix || '');
+  }
+
+  /* ------------------------------------------------------------------
+     Run
+     ------------------------------------------------------------------ */
+  runBtn.addEventListener('click', runSearch);
+  cancelBtn.addEventListener('click', cancelSearch);
+
+  function runSearch() {
+    if (state.running) return;
+
+    if (!state.rows.length) {
+      alert('Please select a CSV file first.');
+      return;
+    }
+    const cols = getSelectedColumns();
+    if (!cols.length) {
+      alert('Please add at least one column to search.');
+      return;
+    }
+    const cleanTarget = cleanNumberString(targetInput.value);
+    if (cleanTarget === null) {
+      alert('"' + targetInput.value.trim() + '" is not a valid number.');
+      return;
+    }
+
+    const sequential = seqCheck.checked;
+
+    /* --- pick a common scale so every value and the target are exact --- */
+    let scale = decimalsNeeded(cleanTarget);
+    const data = cols.map((c) => getColumnData(c));
+    for (const d of data) if (d.maxDecimals > scale) scale = d.maxDecimals;
+
+    const targetBI = toScaledBigInt(cleanTarget, scale);
+
+    /* --- decide Number vs BigInt ---------------------------------------
+       If the sum of every absolute value (plus the target) fits in a
+       double's safe-integer range, all subset sums are exactly
+       representable, so plain Numbers can be used for speed.        --- */
+    const SAFE = 9007199254740991n;
+    let absTotal = targetBI < 0n ? -targetBI : targetBI;
+    const scaledCols = data.map((d) => d.strs.map((s) => toScaledBigInt(s, scale)));
+    for (const arr of scaledCols) {
+      for (const v of arr) absTotal += (v < 0n ? -v : v);
+    }
+    const useNumber = absTotal <= SAFE;
+
+    /* --- grand total for the progress bar --- */
+    let grandTotal = 0;
+    for (const d of data) {
+      grandTotal += countCombos(d.idxs.length, sequential);
+      if (!isFinite(grandTotal)) break;
+    }
+
+    if (grandTotal > 5e9) {
+      const ok = confirm(
+        formatCount(grandTotal) + ' combinations will be checked.\n' +
+        'This could take a very long time. Continue?'
+      );
+      if (!ok) return;
+    }
+
+    /* --- build payload --- */
+    const payloadColumns = data.map((d, i) => ({
+      name: state.headers[cols[i]],
+      values: useNumber ? scaledCols[i].map((v) => Number(v)) : scaledCols[i]
+    }));
+
+    state.targetDisplay = formatScaled(targetBI, scale);
+    state.grandTotal = isFinite(grandTotal) && grandTotal > 0 ? grandTotal : 1;
+    state.runColumns = cols.map((c, i) => ({
+      colIndex: c,
+      name: state.headers[c],
+      data: data[i]
+    }));
+
+    state.lines = [
+      'Target: ' + state.targetDisplay,
+      'Sequential mode: ' + (sequential ? 'ON' : 'OFF'),
+      'File: ' + state.fileName,
+      '='.repeat(60),
+      ''
+    ];
+    state.jsonData = {
+      target: state.targetDisplay,
+      sequential: sequential,
+      file: state.fileName,
+      columns: []
+    };
+    state.resultsText = '';
+    resultsEl.textContent = '';
+
+    /* --- go --- */
+    state.running = true;
+    runBtn.disabled = true;
+    cancelBtn.disabled = false;
+    setProgress(0, state.grandTotal, '');
+
+    if (state.worker) { state.worker.terminate(); state.worker = null; }
+    const worker = new Worker(workerUrl);
+    state.worker = worker;
+    worker.onmessage = handleWorkerMessage;
+    worker.onerror = (e) => {
+      console.error(e);
+      alert('Search failed: ' + (e.message || 'worker error'));
+      finishRun(true);
+    };
+    worker.postMessage({
+      type: 'run',
+      target: useNumber ? Number(targetBI) : targetBI,
+      sequential: sequential,
+      columns: payloadColumns
+    });
+  }
+
+  function cancelSearch() {
+    if (state.worker) {
+      state.worker.terminate();
+      state.worker = null;
+    }
+    finishRun(true);
+  }
+
+  /* ------------------------------------------------------------------
+     Worker messages
+     ------------------------------------------------------------------ */
+  function handleWorkerMessage(ev) {
+    const msg = ev.data;
+
+    if (msg.type === 'progress') {
+      setProgress(msg.done, state.grandTotal, '');
+      return;
+    }
+
+    if (msg.type === 'column') {
+      appendColumnResults(msg);
+      return;
+    }
+
+    if (msg.type === 'done') {
+      setProgress(state.grandTotal, state.grandTotal, '');
+      const anyFound = state.jsonData.columns.some((c) => c.results.length > 0);
+      if (!anyFound) {
+        state.lines.push('No valid combinations were found in any specified column.');
+        state.lines.push('');
+      }
+      state.resultsText = state.lines.join('\n');
+      resultsEl.textContent = state.resultsText;
+      finishRun(false);
+    }
+  }
+
+  function appendColumnResults(msg) {
+    const runCol = state.runColumns[msg.index];
+    const cd = runCol.data;
+    const targetStr = state.targetDisplay;
+    const lines = state.lines;
+
+    lines.push('Column: ' + runCol.name);
+    lines.push('-'.repeat(60));
+
+    const entry = { column: runCol.name, attempted: msg.attempted, results: [] };
+
+    if (!msg.results.length) {
+      lines.push('  No valid combination found.');
+    } else {
+      // Match the original ordering: shortest combination first, then by rows.
+      msg.results.sort((a, b) => {
+        if (a.length !== b.length) return a.length - b.length;
+        for (let i = 0; i < a.length; i++) {
+          if (a[i] !== b[i]) return a[i] - b[i];
+        }
+        return 0;
+      });
+
+      const shown = Math.min(msg.results.length, DISPLAY_CAP);
+      for (let i = 0; i < msg.results.length; i++) {
+        const combo = msg.results[i];
+        const rows = combo.map((p) => cd.idxs[p] + 1);
+        const vals = combo.map((p) => cd.strs[p]);
+
+        entry.results.push({ rows: rows, values: vals, total: targetStr });
+
+        if (i < shown) {
+          const details = combo
+            .map((p) => 'row ' + (cd.idxs[p] + 1) + ' (' + cd.strs[p] + ')')
+            .join(', ');
+          lines.push('  Combination: ' + details);
+          lines.push('    Total = ' + targetStr);
+        }
+      }
+
+      if (msg.results.length > shown) {
+        lines.push('  ... ' + (msg.results.length - shown).toLocaleString('en-US') +
+                   ' more combination(s) not shown here (available in the JSON export).');
+      }
+      if (msg.truncated) {
+        lines.push('  ... search stopped collecting after ' +
+                   MAX_RESULTS.toLocaleString('en-US') + ' matches for this column.');
+      }
+    }
+
+    lines.push('  Attempted ' + msg.attempted.toLocaleString('en-US') + ' combination(s).');
+    lines.push('');
+
+    state.jsonData.columns.push(entry);
+    resultsEl.textContent = lines.join('\n');
+    resultsEl.scrollTop = resultsEl.scrollHeight;
+  }
+
+  function finishRun(cancelled) {
+    state.running = false;
+    runBtn.disabled = false;
+    cancelBtn.disabled = true;
+    if (state.worker) { state.worker.terminate(); state.worker = null; }
+
+    if (cancelled) {
+      // Keep the user's settings, discard partial results.
+      state.resultsText = '';
+      state.jsonData = null;
+      resultsEl.textContent = 'Search cancelled.';
+      progressLbl.textContent += ' (cancelled)';
+    }
+  }
+
+  /* ------------------------------------------------------------------
+     Saving
+     ------------------------------------------------------------------ */
+  function download(filename, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function baseName() {
+    return (state.fileName || 'results').replace(/\.csv$/i, '');
+  }
+
+  saveTxtBtn.addEventListener('click', () => {
+    if (!state.resultsText) { alert('There are no results to save.'); return; }
+    download(baseName() + '-results.txt', state.resultsText, 'text/plain;charset=utf-8');
+  });
+
+  saveJsonBtn.addEventListener('click', () => {
+    if (!state.jsonData) { alert('There are no results to save.'); return; }
+    download(baseName() + '-results.json',
+             JSON.stringify(state.jsonData, null, 2),
+             'application/json;charset=utf-8');
+  });
+
+  /* ------------------------------------------------------------------ */
+  window.addEventListener('beforeunload', () => {
+    if (state.worker) state.worker.terminate();
+  });
+
+  updateComboCount();
+})();
+</script>
+</body>
+</html>
