@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<!-- Description: Split a CSV into multiple sheets in an XLSX using repeated values in a given column -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV to XLSX Splitter</title>
+
+<!-- Excel writer with cell styles (borders/fills/fonts). Falls back to a second CDN. -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"
+        onerror="this.onerror=null;this.src='https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'"></script>
+
+<style>
+/* ============================================================================
+   THEME ROOT
+   ----------------------------------------------------------------------------
+   Change the single integer `--hue` (0–360) below and the ENTIRE page
+   recolours. Every colour in the app is derived from it with calc().
+   ========================================================================== */
+:root {
+  --hue: 240;
+  --hue-accent: var(--hue);
+  --hue-good: 120;
+  --hue-bad: 0;
+  
+  /* Surfaces */
+  --bg:            hsl(var(--hue) 45% 97%);
+  --surface:       hsl(var(--hue) 60% 99.6%);
+  --surface-2:     hsl(var(--hue) 40% 96.5%);
+  --surface-3:     hsl(var(--hue) 35% 92%);
+
+  /* Lines & text */
+  --border:        hsl(var(--hue) 26% 88%);
+  --border-strong: hsl(var(--hue) 24% 76%);
+  --text:          hsl(var(--hue) 36% 14%);
+  --text-muted:    hsl(var(--hue) 16% 42%);
+
+  /* Primary (base hue) */
+  --primary:       hsl(var(--hue) 62% 44%);
+  --primary-dark:  hsl(var(--hue) 66% 36%);
+  --primary-soft:  hsl(var(--hue) 75% 95%);
+  --on-primary:    hsl(var(--hue) 100% 99%);
+
+  /* Accent (complementary hue) */
+  --accent:        hsl(var(--hue-accent) 78% 46%);
+  --accent-soft:   hsl(var(--hue-accent) 92% 95%);
+  --on-accent:     hsl(var(--hue-accent) 100% 99%);
+
+  /* Semantic */
+  --good:          hsl(var(--hue-good) 62% 30%);
+  --bad:           hsl(var(--hue-bad) 72% 40%);
+  --focus-ring:    hsl(var(--hue-accent) 85% 55% / .45);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px hsl(var(--hue) 40% 20% / .06);
+  --shadow:    0 1px 2px hsl(var(--hue) 40% 20% / .05), 0 12px 32px hsl(var(--hue) 40% 20% / .07);
+  --shadow-lg: 0 30px 70px hsl(var(--hue) 50% 12% / .35);
+
+  /* Geometry & type */
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-pill: 999px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- reset ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh;
+  font-family: var(--font);
+  font-size: 16px;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ul, ol { margin: 0; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- header ---------- */
+.app-header {
+  max-width: 1040px; margin: 0 auto;
+  padding: 30px 20px 10px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 14px; }
+.logo {
+  width: 46px; height: 46px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 13px;
+  font-size: 21px; color: var(--on-primary);
+  background: var(--primary);
+  box-shadow: 0 8px 20px hsl(var(--hue) 60% 40% / .3);
+}
+.app-header h1 { font-size: 1.35rem; letter-spacing: -.01em; }
+.sub { margin-top: 3px; font-size: .84rem; color: var(--text-muted); }
+
+/* ---------- layout ---------- */
+main {
+  max-width: 1040px; margin: 0 auto;
+  padding: 14px 20px 40px;
+  display: grid; gap: 18px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 22px 22px;
+}
+.card > h2 {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 16px;
+  font-size: .76rem; font-weight: 700;
+  letter-spacing: .13em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.card > h2::before {
+  content: ""; width: 24px; height: 3px; border-radius: 2px;
+  background: var(--primary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px 18px;
+}
+.span-all { grid-column: 1 / -1; }
+
+/* ---------- fields ---------- */
+.field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.field-head { display: flex; align-items: center; gap: 8px; }
+.field-head label,
+.field-head .label {
+  font-size: .82rem; font-weight: 650; letter-spacing: .01em; color: var(--text);
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit; font-size: .9rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+select {
+  appearance: none; -webkit-appearance: none;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 34px;
+  cursor: pointer;
+}
+select:disabled,
+input:disabled { opacity: .55; cursor: not-allowed; }
+
+input::placeholder { color: hsl(var(--hue) 14% 62%); }
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+.dropzone:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* ---------- helper text under inputs ---------- */
+.helper {
+  font-size: .78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.helper[hidden] { display: none; }
+.helper strong { color: var(--text); font-weight: 650; }
+
+/* ---------- dropzone ---------- */
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 24px 18px;
+  text-align: center;
+  background: var(--surface-2);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.dropzone:hover,
+.dropzone.is-drag {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.dropzone.is-drag { transform: scale(1.005); }
+.dropzone.has-file {
+  border-style: solid;
+  border-color: hsl(var(--hue) 45% 78%);
+  background: var(--primary-soft);
+}
+.dropzone .big { font-weight: 650; font-size: .95rem; }
+.dropzone .hint { font-size: .78rem; color: var(--text-muted); }
+.dropzone .file-name {
+  margin-top: 4px;
+  font-family: var(--mono); font-size: .79rem;
+  color: var(--primary); word-break: break-all;
+}
+body.is-busy .dropzone { opacity: .55; pointer-events: none; }
+
+/* ---------- checkboxes ---------- */
+.checks { display: grid; gap: 12px; margin-top: 18px; }
+.check-row { display: flex; align-items: center; gap: 10px; }
+.check {
+  display: flex; align-items: center; gap: 10px;
+  font-size: .88rem; cursor: pointer; user-select: none;
+}
+.check input[type="checkbox"] {
+  width: 18px; height: 18px; flex: none;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* ---------- help "?" buttons (deliberately understated) ---------- */
+.help-btn {
+  flex: none;
+  width: 19px; height: 19px; padding: 0;
+  display: grid; place-items: center;
+  font-family: var(--font); font-size: .68rem; font-weight: 700; line-height: 1;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.help-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 20px;
+  font: inherit; font-size: .9rem; font-weight: 650;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s, background .15s, opacity .15s;
+}
+.btn:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-primary {
+  color: var(--on-primary);
+  background: var(--primary);
+  box-shadow: 0 8px 18px hsl(var(--hue) 60% 40% / .28);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px hsl(var(--hue) 60% 40% / .34);
+}
+
+.btn-ghost {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.btn-ghost:hover:not(:disabled) { background: var(--surface-3); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+
+/* ---------- log ---------- */
+.log {
+  min-height: 84px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: .79rem;
+  line-height: 1.62;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.log:empty::before {
+  content: "Ready. Choose a CSV file to begin.";
+  color: var(--text-muted);
+  font-style: italic;
+}
+.log-line { white-space: pre-wrap; word-break: break-word; }
+.log-line.ok   { color: var(--good); font-weight: 600; }
+.log-line.err  { color: var(--bad); }
+.log-line.step { color: var(--primary); font-weight: 650; }
+.log-line.dim  { color: var(--text-muted); }
+
+/* ---------- modal ---------- */
+.modal[hidden] { display: none; }
+.modal {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center;
+  padding: 22px;
+}
+.modal-backdrop {
+  position: absolute; inset: 0;
+  background: hsl(var(--hue) 40% 12% / .5);
+  backdrop-filter: blur(3px);
+}
+.modal-panel {
+  position: relative;
+  width: min(740px, 100%);
+  max-height: min(84vh, 820px);
+  display: flex; flex-direction: column;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: pop .16s ease-out;
+}
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 15px 20px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.modal-head h2 { font-size: 1.02rem; letter-spacing: -.01em; }
+.icon-btn {
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  font: inherit; font-size: .95rem;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.icon-btn:hover { background: var(--surface-3); color: var(--text); }
+
+.modal-body {
+  padding: 18px 22px 26px;
+  overflow: auto;
+  font-size: .89rem;
+  line-height: 1.68;
+}
+.modal-body p { margin-bottom: 10px; }
+.modal-body h3 {
+  margin: 20px 0 6px;
+  font-size: .95rem;
+  color: var(--primary);
+}
+.modal-body h3:first-child { margin-top: 0; }
+.modal-body ul, .modal-body ol { margin: 6px 0 12px; padding-left: 22px; }
+.modal-body li { margin: 4px 0; }
+.modal-body code {
+  font-family: var(--mono);
+  font-size: .85em;
+  padding: 1px 5px;
+  background: var(--surface-3);
+  border-radius: 5px;
+}
+
+/* ---------- footer ---------- */
+.app-footer {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 20px 40px;
+  text-align: center;
+  font-size: .78rem;
+  color: var(--text-muted);
+}
+</style>
+</head>
+
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">⇄</div>
+    <div>
+      <h1>CSV to XLSX Splitter</h1>
+      <p class="sub">Split a CSV by a column into a multi-sheet XLSX — right in your browser</p>
+    </div>
+  </div>
+  <button class="btn btn-ghost" id="readmeBtn" type="button">📖 README</button>
+</header>
+
+<main>
+
+  <!-- ── Files ─────────────────────────────────────────────────────────── -->
+  <section class="card" aria-labelledby="filesHeading">
+    <h2 id="filesHeading">File</h2>
+
+    <div class="grid">
+      <div class="field span-all">
+        <div class="field-head">
+          <span class="label" id="inputFileLabel">Input CSV file</span>
+          <button class="help-btn" type="button" data-help="inputFile"
+                  aria-label="Help about the input CSV file">?</button>
+        </div>
+
+        <div class="dropzone" id="dropzone" role="button" tabindex="0"
+             aria-labelledby="inputFileLabel">
+          <span class="big">Drop a CSV here, or click to browse</span>
+          <span class="hint">Comma, semicolon, tab and pipe delimited files are supported</span>
+          <span class="file-name" id="fileName">No file selected</span>
+        </div>
+        <input type="file" id="fileInput" class="visually-hidden"
+               accept=".csv,.tsv,.txt,text/csv,text/plain">
+
+        <p class="helper" id="fileMeta" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Split options ─────────────────────────────────────────────────── -->
+  <section class="card" aria-labelledby="optionsHeading">
+    <h2 id="optionsHeading">Split options</h2>
+
+    <div class="grid">
+      <div class="field">
+        <div class="field-head">
+          <label for="splitColumn">Split by column</label>
+          <button class="help-btn" type="button" data-help="splitColumn"
+                  aria-label="Help about the split column">?</button>
+        </div>
+        <select id="splitColumn" disabled>
+          <option value="">Load a CSV first…</option>
+        </select>
+        <p class="helper" id="splitMeta" hidden></p>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="sortColumn">Sort each sheet by</label>
+          <button class="help-btn" type="button" data-help="sortColumn"
+                  aria-label="Help about sorting each sheet">?</button>
+        </div>
+        <select id="sortColumn" disabled>
+          <option value="">— none —</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="minRows">Minimum rows per sheet</label>
+          <button class="help-btn" type="button" data-help="minRows"
+                  aria-label="Help about minimum rows">?</button>
+        </div>
+        <input type="number" id="minRows" min="1" step="1" placeholder="blank = no padding">
+      </div>
+    </div>
+
+    <div class="checks">
+      <div class="check-row">
+        <label class="check" for="omitColumn">
+          <input type="checkbox" id="omitColumn">
+          <span>Omit the split column from every sheet</span>
+        </label>
+        <button class="help-btn" type="button" data-help="omitColumn"
+                aria-label="Help about omitting the split column">?</button>
+      </div>
+
+      <div class="check-row">
+        <label class="check" for="sortSheets">
+          <input type="checkbox" id="sortSheets">
+          <span>Sort sheet names alphabetically</span>
+        </label>
+        <button class="help-btn" type="button" data-help="sortSheets"
+                aria-label="Help about sorting sheet names">?</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Run ───────────────────────────────────────────────────────────── -->
+  <section class="card" aria-labelledby="runHeading">
+    <h2 id="runHeading">Run</h2>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="runBtn" type="button">▶ Process CSV</button>
+      <button class="btn btn-ghost" id="clearBtn" type="button">Clear log</button>
+    </div>
+
+    <div class="log" id="log" role="log" aria-live="polite" aria-label="Processing log"></div>
+  </section>
+
+</main>
+
+<footer class="app-footer">
+  Runs entirely in your browser · your CSV never leaves your machine
+</footer>
+
+<!-- ── Modal (used for both help popups and the README) ─────────────────── -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">Title</h2>
+      <button class="icon-btn" id="modalClose" type="button" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ── README content ───────────────────────────────────────────────────── -->
+<template id="readmeTemplate">
+  <p>Reads a CSV file and writes an Excel workbook with one sheet per unique value in a
+     column you choose — handy for splitting by department, region, category, team and so on.</p>
+
+  <h3>Features</h3>
+  <ul>
+    <li>Split by any column — each distinct value becomes a sheet.</li>
+    <li>Auto-fitted column widths (minimum 10, maximum 50 characters).</li>
+    <li>Thin borders around every cell, with a bold header row.</li>
+    <li>Optionally pad each sheet with empty rows to a minimum count.</li>
+    <li>Optionally omit the split column from the output.</li>
+    <li>Optionally sort the rows inside each sheet by any column.</li>
+    <li>Optionally order the sheets alphabetically.</li>
+    <li>Live status log, and it all runs locally — nothing is uploaded.</li>
+  </ul>
+
+  <h3>How to use</h3>
+  <ol>
+    <li>Choose (or drag &amp; drop) a CSV file.</li>
+    <li>Pick the column to split by — one sheet per distinct value.</li>
+    <li>Adjust the optional settings if you need them.</li>
+    <li>Press <strong>Process CSV</strong>. Your browser asks where to save the
+        <code>.xlsx</code> file; the suggested name is
+        <code>&lt;input name&gt;_output.xlsx</code>.</li>
+  </ol>
+
+  <h3>Tips</h3>
+  <ul>
+    <li>Excel limits sheet names to 31 characters, so longer values are truncated.
+        The characters <code>\ / ? * [ ] :</code> are replaced with <code>_</code>.</li>
+    <li>Rows with an empty split cell land in a sheet named <code>NaN</code>.</li>
+    <li>Duplicate sheet names (including case-only differences) get a
+        <code>(2)</code>, <code>(3)</code>, … suffix.</li>
+    <li>Sorting is natural and case-insensitive; numeric values sort numerically and
+        empty cells go last.</li>
+    <li>Comma, semicolon, tab and pipe delimiters are detected automatically.</li>
+  </ul>
+
+  <h3>Notes</h3>
+  <ul>
+    <li>Very large files can take a moment — the log shows progress.</li>
+    <li>Your original CSV is never modified.</li>
+    <li>If your browser does not support the save-file dialog, the workbook is
+        downloaded with the suggested name instead.</li>
+    <li>An internet connection is needed the first time, to fetch the Excel-writing library.</li>
+  </ul>
+
+  <h3>Troubleshooting</h3>
+  <ul>
+    <li><strong>Nothing happens:</strong> pick a column, and check the log to confirm the
+        CSV actually loaded.</li>
+    <li><strong>"XLSX library failed to load":</strong> check your connection and reload —
+        the Excel writer comes from a CDN.</li>
+    <li><strong>Out of memory:</strong> try a smaller file or close other tabs.</li>
+  </ul>
+
+  <h3>Output format</h3>
+  <ul>
+    <li>Header row in bold with a light fill.</li>
+    <li>Every cell bordered.</li>
+    <li>Column widths fitted to the content.</li>
+    <li>Rows sorted (if requested) and padded (if requested).</li>
+  </ul>
+</template>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==========================================================================
+     Small helpers
+     ========================================================================== */
+  const $ = (id) => document.getElementById(id);
+  const MISSING = '\u0000__missing__';
+  const SEP = '─'.repeat(52);
+  const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  const dom = {
+    fileInput:    $('fileInput'),
+    dropzone:     $('dropzone'),
+    fileName:     $('fileName'),
+    fileMeta:     $('fileMeta'),
+    splitColumn:  $('splitColumn'),
+    splitMeta:    $('splitMeta'),
+    sortColumn:   $('sortColumn'),
+    minRows:      $('minRows'),
+    omitColumn:   $('omitColumn'),
+    sortSheets:   $('sortSheets'),
+    runBtn:       $('runBtn'),
+    clearBtn:     $('clearBtn'),
+    readmeBtn:    $('readmeBtn'),
+    log:          $('log'),
+    modal:        $('modal'),
+    modalTitle:   $('modalTitle'),
+    modalBody:    $('modalBody'),
+    modalClose:   $('modalClose'),
+    readmeTpl:    $('readmeTemplate')
+  };
+
+  const state = {
+    fileName: '',
+    header: [],
+    rows: [],
+    loaded: false
+  };
+
+  let busy = false;
+  let lastFocus = null;
+
+  /* ==========================================================================
+     Logging
+     ========================================================================== */
+  function log(message, kind) {
+    const line = document.createElement('div');
+    line.className = 'log-line' + (kind ? ' ' + kind : '');
+    line.textContent = message;
+    dom.log.appendChild(line);
+    // keep the DOM from growing without bound on huge files
+    while (dom.log.childElementCount > 600) {
+      dom.log.removeChild(dom.log.firstElementChild);
+    }
+    dom.log.scrollTop = dom.log.scrollHeight;
+  }
+
+  /* ==========================================================================
+     CSV parsing
+     ========================================================================== */
+  function detectDelimiter(text) {
+    const candidates = [',', ';', '\t', '|'];
+    const counts = { ',': 0, ';': 0, '\t': 0, '|': 0 };
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === '"') { inQuotes = !inQuotes; continue; }
+      if (!inQuotes && (ch === '\n' || ch === '\r')) break;
+      if (!inQuotes && Object.prototype.hasOwnProperty.call(counts, ch)) counts[ch]++;
+    }
+
+    let best = ',';
+    let bestCount = 0;
+    candidates.forEach((d) => {
+      if (counts[d] > bestCount) { bestCount = counts[d]; best = d; }
+    });
+    return best;
+  }
+
+  function parseCSV(text, delimiter) {
+    text = text.replace(/^\uFEFF/, '');           // strip BOM
+
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+
+    const endField = () => { row.push(field); field = ''; };
+    const endRow = () => { endField(); rows.push(row); row = []; };
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }   // escaped quote
+          else inQuotes = false;
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === delimiter) {
+        endField();
+      } else if (ch === '\n') {
+        endRow();
+      } else if (ch === '\r') {
+        if (text[i + 1] !== '\n') endRow();                  // lone CR
+      } else {
+        field += ch;
+      }
+    }
+    if (field !== '' || row.length > 0) endRow();
+
+    // Drop completely blank lines (pandas' skip_blank_lines behaviour).
+    const dataRows = rows.filter((r) => !(r.length === 1 && r[0] === ''));
+    const header = dataRows.length ? dataRows.shift() : [];
+    return { header, rows: dataRows };
+  }
+
+  /* ==========================================================================
+     Default output name
+     ========================================================================== */
+  function defaultOutputName(name) {
+    const base = String(name || 'output').replace(/\.[^.\\/]+$/, '') || 'output';
+    return base + '_output.xlsx';
+  }
+
+  /* ==========================================================================
+     File loading
+     ========================================================================== */
+  async function loadFile(file) {
+    if (!file || busy) return;
+
+    log(`Reading “${file.name}”…`);
+
+    try {
+      const text = await file.text();
+      const delimiter = detectDelimiter(text);
+      const parsed = parseCSV(text, delimiter);
+
+      if (!parsed.header.length) {
+        throw new Error('No header row found — is this really a CSV file?');
+      }
+
+      state.fileName = file.name;
+      state.header = parsed.header;
+      state.rows = parsed.rows;
+      state.loaded = true;
+
+      fillColumns();
+
+      const delimLabel = delimiter === '\t' ? 'tab' : delimiter;
+      dom.fileName.textContent = file.name;
+      dom.dropzone.classList.add('has-file');
+
+      // Row-count helper label
+      const rowCount = parsed.rows.length;
+      dom.fileMeta.hidden = false;
+      dom.fileMeta.innerHTML =
+        `<strong>${rowCount.toLocaleString()}</strong> row${rowCount === 1 ? '' : 's'} loaded ` +
+        `across <strong>${parsed.header.length}</strong> column${parsed.header.length === 1 ? '' : 's'}.`;
+
+      log(`Loaded ${rowCount.toLocaleString()} data rows and ${parsed.header.length} columns ` +
+          `(delimiter: ${delimLabel}).`, 'ok');
+
+      if (!rowCount) {
+        log('Warning: the file has a header but no data rows.', 'err');
+      }
+
+      updateSplitMeta();
+    } catch (err) {
+      console.error(err);
+      state.loaded = false;
+      dom.fileName.textContent = 'No file selected';
+      dom.dropzone.classList.remove('has-file');
+      dom.fileMeta.hidden = true;
+      dom.fileMeta.textContent = '';
+      dom.splitMeta.hidden = true;
+      log('Error reading file: ' + err.message, 'err');
+    } finally {
+      dom.fileInput.value = '';        // allow re-selecting the same file
+    }
+  }
+
+  function fillColumns() {
+    dom.splitColumn.innerHTML = '';
+    dom.sortColumn.innerHTML = '';
+
+    dom.sortColumn.add(new Option('— none —', ''));
+
+    state.header.forEach((name, index) => {
+      const label = name || `(column ${index + 1})`;
+      dom.splitColumn.add(new Option(label, String(index)));
+      dom.sortColumn.add(new Option(label, String(index)));
+    });
+
+    dom.splitColumn.disabled = false;
+    dom.sortColumn.disabled = false;
+    if (state.header.length) dom.splitColumn.selectedIndex = 0;
+    dom.sortColumn.value = '';
+  }
+
+  /* ==========================================================================
+     "N unique values → N sheets" helper
+     ========================================================================== */
+  function updateSplitMeta() {
+    if (!state.loaded || dom.splitColumn.value === '') {
+      dom.splitMeta.hidden = true;
+      dom.splitMeta.textContent = '';
+      return;
+    }
+
+    const idx = Number(dom.splitColumn.value);
+    const values = new Set();
+    let hasEmpty = false;
+
+    for (const row of state.rows) {
+      const raw = idx < row.length ? row[idx] : '';
+      if (raw === '') hasEmpty = true;
+      else values.add(raw);
+    }
+
+    const count = values.size + (hasEmpty ? 1 : 0);
+    const plural = count === 1 ? '' : 's';
+
+    let text =
+      `<strong>${count.toLocaleString()}</strong> unique value${plural} → ` +
+      `<strong>${count.toLocaleString()}</strong> output sheet${plural}`;
+
+    if (hasEmpty) {
+      text += ` (including a “NaN” sheet for empty cells)`;
+    }
+
+    dom.splitMeta.innerHTML = text;
+    dom.splitMeta.hidden = false;
+  }
+
+  /* ==========================================================================
+     Workbook building
+     ========================================================================== */
+  function naturalCompare(a, b) {
+    const as = a == null ? '' : String(a);
+    const bs = b == null ? '' : String(b);
+    const aEmpty = as.trim() === '';
+    const bEmpty = bs.trim() === '';
+
+    if (aEmpty && bEmpty) return 0;
+    if (aEmpty) return 1;                  // empty cells last
+    if (bEmpty) return -1;
+
+    const an = Number(as);
+    const bn = Number(bs);
+    if (Number.isFinite(an) && Number.isFinite(bn)) return an - bn;
+
+    return as.localeCompare(bs, undefined, { numeric: true, sensitivity: 'base' });
+  }
+
+  function uniqueSheetName(value, used) {
+    let base = String(value)
+      .replace(/[\\/?*[\]:]/g, '_')        // characters Excel rejects
+      .replace(/^'+|'+$/g, '')             // leading/trailing apostrophes
+      .trim();
+
+    if (!base) base = 'Sheet';
+    base = base.slice(0, 31).replace(/\s+$/, '');
+
+    let name = base;
+    let n = 2;
+    while (used.has(name.toLowerCase())) {
+      const suffix = ` (${n++})`;
+      name = base.slice(0, 31 - suffix.length).replace(/\s+$/, '') + suffix;
+    }
+    used.add(name.toLowerCase());
+    return name;
+  }
+
+  const THIN_BORDER = { style: 'thin', color: { rgb: 'FFB9C4D4' } };
+  const CELL_BORDER = {
+    top: THIN_BORDER, bottom: THIN_BORDER,
+    left: THIN_BORDER, right: THIN_BORDER
+  };
+
+  function styleWorksheet(ws, aoa) {
+    const rowCount = aoa.length;
+    const colCount = aoa[0].length;
+
+    for (let r = 0; r < rowCount; r++) {
+      for (let c = 0; c < colCount; c++) {
+        const addr = XLSX.utils.encode_cell({ r, c });
+        let cell = ws[addr];
+        if (!cell) { cell = { t: 's', v: '' }; ws[addr] = cell; }
+
+        cell.s = Object.assign({}, cell.s, { border: CELL_BORDER });
+
+        if (r === 0) {                          // header row
+          cell.s.font = { bold: true, color: { rgb: 'FF1B2434' } };
+          cell.s.fill = { patternType: 'solid', fgColor: { rgb: 'FFEDF2F9' } };
+          cell.s.alignment = { vertical: 'center' };
+        }
+      }
+    }
+
+    // Auto-fit column widths (min 10, max 50) — same rule as the Python tool.
+    const cols = [];
+    for (let c = 0; c < colCount; c++) {
+      let longest = String(aoa[0][c] == null ? '' : aoa[0][c]).length;
+      for (let r = 1; r < rowCount; r++) {
+        const len = String(aoa[r][c] == null ? '' : aoa[r][c]).length;
+        if (len > longest) longest = len;
+      }
+      cols.push({ wch: Math.max(10, Math.min(50, longest + 2)) });
+    }
+    ws['!cols'] = cols;
+  }
+
+  function buildWorkbook(opts) {
+    const { splitIdx, sortIdx, minRows, omit, sortSheetNames } = opts;
+
+    /* ---- group rows by the split column ---- */
+    const groups = new Map();
+    for (const row of state.rows) {
+      const raw = splitIdx < row.length ? row[splitIdx] : '';
+      const key = raw === '' ? MISSING : raw;
+      let group = groups.get(key);
+      if (!group) { group = { value: raw, rows: [] }; groups.set(key, group); }
+      group.rows.push(row);
+    }
+
+    const list = Array.from(groups.values());
+    if (!list.length) throw new Error('The CSV has no data rows to split.');
+
+    if (sortSheetNames) {
+      list.sort((a, b) => {
+        const aMissing = a.value === '';
+        const bMissing = b.value === '';
+        if (aMissing !== bMissing) return aMissing ? 1 : -1;   // "NaN" last
+        return naturalCompare(a.value, b.value);
+      });
+    }
+
+    /* ---- output columns ---- */
+    const outCols = [];
+    state.header.forEach((_, i) => {
+      if (!(omit && i === splitIdx)) outCols.push(i);
+    });
+    if (!outCols.length) throw new Error('Nothing left to write — you omitted the only column.');
+
+    const sortingByOmitted = omit && sortIdx === splitIdx;
+    if (sortingByOmitted) {
+      log('Warning: the sort column is also the omitted split column — sorting skipped.', 'err');
+    }
+
+    log(`Found ${list.length} unique value${list.length === 1 ? '' : 's'} ` +
+        `in “${state.header[splitIdx] || '(unnamed)'}”.`, 'step');
+
+    /* ---- one sheet per group ---- */
+    const wb = XLSX.utils.book_new();
+    const usedNames = new Set();
+
+    list.forEach((group) => {
+      const isMissing = group.value === '';
+      const display = isMissing ? 'NaN' : String(group.value);
+      const count = group.rows.length;
+
+      let rows = group.rows;
+
+      if (sortIdx != null && !sortingByOmitted) {
+        rows = rows.slice().sort((a, b) =>
+          naturalCompare(a[sortIdx] == null ? '' : a[sortIdx],
+                         b[sortIdx] == null ? '' : b[sortIdx]));
+      }
+
+      if (minRows && rows.length < minRows) {
+        const pad = minRows - rows.length;
+        rows = rows.slice();
+        for (let i = 0; i < pad; i++) rows.push([]);
+        log(`  • ${display}: padded ${pad} empty row${pad === 1 ? '' : 's'} → ${minRows}`, 'dim');
+      }
+
+      // Array-of-arrays: header + data, restricted to the output columns.
+      const aoa = [outCols.map((i) => state.header[i])];
+      for (const r of rows) {
+        aoa.push(outCols.map((i) => (r[i] == null ? '' : r[i])));
+      }
+
+      const sheetName = uniqueSheetName(display, usedNames);
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      styleWorksheet(ws, aoa);
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+      log(`  • ${display} — ${count} row${count === 1 ? '' : 's'} → sheet “${sheetName}” ` +
+          `(${rows.length} rows written)`, 'dim');
+    });
+
+    return wb;
+  }
+
+  /* ==========================================================================
+     Saving — let the browser ask where to save
+     ========================================================================== */
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  /* ==========================================================================
+     Processing
+     ========================================================================== */
+  function setBusy(value) {
+    busy = value;
+
+    [dom.runBtn, dom.fileInput, dom.splitColumn, dom.sortColumn,
+     dom.minRows, dom.omitColumn, dom.sortSheets]
+      .forEach((node) => { node.disabled = value; });
+
+    if (!value) {
+      dom.splitColumn.disabled = !state.loaded;
+      dom.sortColumn.disabled = !state.loaded;
+    }
+
+    dom.runBtn.textContent = value ? '⏳ Processing…' : '▶ Process CSV';
+    document.body.classList.toggle('is-busy', value);
+  }
+
+  async function run() {
+    if (busy) return;
+
+    if (typeof XLSX === 'undefined') {
+      log('❌ The XLSX library failed to load. Check your internet connection and reload the page.', 'err');
+      return;
+    }
+    if (!state.loaded) {
+      log('❌ Choose a CSV file first.', 'err');
+      dom.dropzone.focus();
+      return;
+    }
+    if (dom.splitColumn.value === '') {
+      log('❌ Choose the column to split by.', 'err');
+      dom.splitColumn.focus();
+      return;
+    }
+
+    const splitIdx = Number(dom.splitColumn.value);
+    const sortRaw = dom.sortColumn.value;
+    const sortIdx = sortRaw === '' ? null : Number(sortRaw);
+
+    let minRows = null;
+    const rawMin = dom.minRows.value.trim();
+    if (rawMin !== '') {
+      const n = Number(rawMin);
+      if (!Number.isInteger(n) || n < 1) {
+        log('❌ Minimum rows must be a whole number of 1 or more.', 'err');
+        dom.minRows.focus();
+        return;
+      }
+      minRows = n;
+    }
+
+    const omit = dom.omitColumn.checked;
+    const sortSheetNames = dom.sortSheets.checked;
+    const suggestedName = defaultOutputName(state.fileName);
+
+    /* Ask the browser for a save location first, while we still have the
+       user gesture from the click. */
+    let fileHandle = null;
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        fileHandle = await window.showSaveFilePicker({
+          suggestedName,
+          types: [{
+            description: 'Excel workbook',
+            accept: { [XLSX_MIME]: ['.xlsx'] }
+          }]
+        });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          log('Save cancelled — nothing was written.', 'dim');
+          return;
+        }
+        fileHandle = null;                 // fall back to a normal download
+      }
+    }
+
+    setBusy(true);
+    log(SEP, 'dim');
+    log('Starting processing…', 'step');
+    log(`Input:  ${state.fileName}`);
+    log(`Split column: ${state.header[splitIdx] || '(unnamed)'}`);
+    if (minRows) log(`Minimum rows per sheet: ${minRows}`);
+    if (omit) log('Omit split column: yes');
+    if (sortIdx !== null) log(`Sort each sheet by: ${state.header[sortIdx] || '(unnamed)'}`);
+    if (sortSheetNames) log('Sort sheet names alphabetically: yes');
+
+    // Let the browser paint the busy state before the heavy work starts.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    try {
+      const wb = buildWorkbook({ splitIdx, sortIdx, minRows, omit, sortSheetNames });
+
+      let savedName = suggestedName;
+      if (fileHandle) {
+        try {
+          const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(new Blob([bytes], { type: XLSX_MIME }));
+          await writable.close();
+          savedName = fileHandle.name || suggestedName;
+        } catch (err) {
+          console.error(err);
+          log('Could not write to the chosen location — downloading instead.', 'err');
+          const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+          downloadBlob(new Blob([bytes], { type: XLSX_MIME }), suggestedName);
+        }
+      } else {
+        const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+        downloadBlob(new Blob([bytes], { type: XLSX_MIME }), suggestedName);
+      }
+
+      log(`✅ Done — “${savedName}” was generated with ${wb.SheetNames.length} sheet(s).`, 'ok');
+    } catch (err) {
+      console.error(err);
+      log('❌ ' + (err && err.message ? err.message : String(err)), 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /* ==========================================================================
+     Modal: help popups + README
+     ========================================================================== */
+  const HELP = {
+    inputFile: {
+      title: 'Input CSV file',
+      body: `
+        <p>Pick the CSV you want to split — you can also drag and drop it onto the box.</p>
+        <ul>
+          <li>The file is read entirely in your browser; nothing is uploaded anywhere.</li>
+          <li>Comma, semicolon, tab and pipe delimiters are detected automatically.</li>
+          <li>The first row is treated as the header row.</li>
+          <li>The column lists fill in as soon as the file loads, and the number of
+              loaded rows is shown underneath.</li>
+        </ul>`
+    },
+    splitColumn: {
+      title: 'Split by column',
+      body: `
+        <p>The column whose distinct values become sheets: one sheet per unique value.
+           The helper text underneath tells you exactly how many sheets this will produce.</p>
+        <ul>
+          <li>Rows with an empty cell in this column are grouped into a sheet named
+              <code>NaN</code>.</li>
+          <li>Values are compared as text, so <code>01</code> and <code>1</code> are
+              two different sheets.</li>
+          <li>Excel limits sheet names to 31 characters — longer values are truncated.</li>
+        </ul>`
+    },
+    sortColumn: {
+      title: 'Sort each sheet by',
+      body: `
+        <p>Optional. Sorts the rows inside every sheet by this column, ascending.</p>
+        <ul>
+          <li>Sorting is natural and case-insensitive; numeric values sort numerically.</li>
+          <li>Empty cells are placed last.</li>
+          <li>If you also choose to omit the split column and pick that same column here,
+              the sort is skipped (with a warning in the log).</li>
+        </ul>`
+    },
+    minRows: {
+      title: 'Minimum rows per sheet',
+      body: `
+        <p>Optional. Pads every sheet with empty rows until it holds at least this many
+           data rows (the header row is not counted).</p>
+        <ul>
+          <li>Leave blank for no padding.</li>
+          <li>Must be a whole number of 1 or more.</li>
+          <li>Sheets that already have more rows are left untouched.</li>
+        </ul>`
+    },
+    omitColumn: {
+      title: 'Omit the split column',
+      body: `
+        <p>When checked, the column you split by is removed from each output sheet, so the
+           sheets contain only the remaining columns.</p>
+        <p>Useful when every row in a sheet would repeat the same value anyway
+           (for example a "Department" column when the sheet is already named after the
+           department).</p>`
+    },
+    sortSheets: {
+      title: 'Sort sheet names alphabetically',
+      body: `
+        <p>By default sheets are created in the order values first appear in the CSV.
+           Check this to create them in alphabetical order instead.</p>
+        <ul>
+          <li>The <code>NaN</code> sheet (empty split cells) is always placed last.</li>
+          <li>This only affects sheet order — row order inside each sheet is unaffected
+              unless you also use "Sort each sheet by".</li>
+        </ul>`
+    }
+  };
+
+  function openModal(title, bodyHtml) {
+    lastFocus = document.activeElement;
+    dom.modalTitle.textContent = title;
+    dom.modalBody.innerHTML = bodyHtml;
+    dom.modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    dom.modalClose.focus();
+  }
+
+  function closeModal() {
+    if (dom.modal.hidden) return;
+    dom.modal.hidden = true;
+    dom.modalBody.innerHTML = '';
+    document.body.style.overflow = '';
+    if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+  }
+
+  /* ==========================================================================
+     Event wiring
+     ========================================================================== */
+  // File picker
+  dom.fileInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) loadFile(file);
+  });
+
+  // Dropzone: click / keyboard
+  dom.dropzone.addEventListener('click', () => { if (!busy) dom.fileInput.click(); });
+  dom.dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      if (!busy) dom.fileInput.click();
+    }
+  });
+
+  // Dropzone: drag & drop
+  ['dragenter', 'dragover'].forEach((evt) => {
+    dom.dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      if (!busy) dom.dropzone.classList.add('is-drag');
+    });
+  });
+  ['dragleave', 'dragend', 'drop'].forEach((evt) => {
+    dom.dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dom.dropzone.classList.remove('is-drag');
+    });
+  });
+  dom.dropzone.addEventListener('drop', (e) => {
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+  // Prevent the browser from opening a CSV dropped outside the dropzone
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+
+  // Split-column helper updates whenever the selection changes
+  dom.splitColumn.addEventListener('change', updateSplitMeta);
+
+  // Buttons
+  dom.runBtn.addEventListener('click', run);
+  dom.clearBtn.addEventListener('click', () => { dom.log.innerHTML = ''; });
+  dom.readmeBtn.addEventListener('click', () => {
+    openModal('README', dom.readmeTpl.innerHTML);
+  });
+
+  // Help buttons + modal close (delegated)
+  document.addEventListener('click', (e) => {
+    const helpBtn = e.target.closest('[data-help]');
+    if (helpBtn) {
+      const info = HELP[helpBtn.dataset.help];
+      if (info) openModal(info.title, info.body);
+      return;
+    }
+    if (e.target.closest('[data-close]')) closeModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeModal();
+  });
+
+  /* ==========================================================================
+     Init
+     ========================================================================== */
+  log('CSV to XLSX Splitter ready. Choose a CSV file to begin.', 'dim');
+  if (typeof XLSX === 'undefined') {
+    log('Note: the Excel-writing library has not loaded yet. An internet connection is ' +
+        'needed for it; reload the page if processing fails.', 'err');
+  }
+})();
+</script>
+</body>
+</html>
