@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<!-- Description: Create individual (and combined) DOCX files from an excel spreadsheet, including support for repeating sections. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Data Merge: Excel → DOCX</title>
+<style>
+:root {
+  /* ============================================================
+     HUE ANCHORS — change these integers to re-theme the entire
+     app. Everything non-greyscale derives from these.
+     Hue = degrees on the color wheel (0–360).
+     ============================================================ */
+  --hue-primary: 240;   /* buttons, progress bar  */
+  --hue-accent:  240;   /* focus ring, highlights */
+  --hue-danger:  0;   /* cancel, errors         */
+  --hue-success: 135;   /* success indicators     */
+
+  /* ============================================================
+     DERIVED COLORS
+     ============================================================ */
+  --primary:       hsl(var(--hue-primary), 72%, 50%);
+  --primary-hover: hsl(var(--hue-primary), 72%, 42%);
+  --accent:        hsl(var(--hue-accent),  100%, 65%);
+  --focus-ring:    hsla(var(--hue-accent), 100%, 65%, 0.4);
+  --danger:        hsl(var(--hue-danger),  62%, 50%);
+  --danger-hover:  hsl(var(--hue-danger),  62%, 42%);
+  --success:       hsl(var(--hue-success), 55%, 42%);
+
+  /* ============================================================
+     GREYSCALE PALETTE — explicit, not hue-derived
+     ============================================================ */
+  --bg:            #ffffff;
+  --panel:         #f7f7f7;
+  --panel-2:       #f0f0f0;
+  --border:        #e7e7e7;
+  --border-2:      #e0e0e0;
+  --text:          #202020;
+  --text-muted:    #404040;
+  --text-disabled: #606060;
+  --text-inverse:  #ffffff;
+
+  /* Typography */
+  --font:       16px;
+  --font-sm:    14px;
+  --font-xs:    12px;
+  --font-title: 18px;
+  --font-mono:  ui-monospace, "SF Mono", Monaco, monospace;
+
+  /* Spacing */
+  --s1:  4px;
+  --s2:  8px;
+  --s3:  12px;
+  --s4:  16px;
+  --gap: 10px;
+
+  /* Sizing */
+  --radius:    5px;
+  --radius-sm: 3px;
+  --control-h: 30px;
+  --max-width: 900px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  padding: var(--s4);
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: var(--font);
+  line-height: 1.45;
+  min-height: 100vh;
+}
+
+.app { max-width: var(--max-width); margin: 0 auto; }
+h1 {
+  font-size: var(--font-title);
+  font-weight: 600;
+  margin: 0 0 var(--s3);
+  letter-spacing: 0.01em;
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+  align-items: start;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+.full { grid-column: 1 / -1; }
+
+@media (max-width: 720px) {
+  .layout { grid-template-columns: 1fr; }
+  .full { grid-column: 1; }
+}
+
+/* ============================================================
+   PANELS
+   ============================================================ */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--s3);
+}
+.panel-title {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0 0 var(--s2);
+}
+
+/* ============================================================
+   FIELDS
+   ============================================================ */
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.field:last-child { margin-bottom: 0; }
+.field-label {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  min-width: 92px;
+  flex-shrink: 0;
+}
+.field select { flex: 1; min-width: 0; }
+
+/* ============================================================
+   CONTROLS
+   ============================================================ */
+input[type="text"], input[type="number"], select {
+  height: var(--control-h);
+  padding: 0 var(--s2);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input[type="text"]:focus, input[type="number"]:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+input:disabled, select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+input[type="number"] { width: 60px; flex: 0 0 auto; }
+select { cursor: pointer; }
+
+.btn {
+  height: var(--control-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--border); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--text-inverse);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--text-inverse);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+.btn-sm { height: 24px; padding: 0 var(--s2); font-size: var(--font-xs); }
+
+/* File input row */
+.file-input {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: 1;
+  min-width: 0;
+}
+.file-input .filename {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.file-input .filename.has-file { color: var(--text); }
+
+/* Checkboxes / radios */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--font-sm);
+  color: var(--text);
+}
+.check-row input[type="checkbox"],
+.check-row input[type="radio"] {
+  accent-color: var(--primary);
+  cursor: pointer;
+  margin: 0;
+}
+.check-row + .check-row { margin-top: var(--s1); }
+
+.sub-options {
+  margin-top: var(--s2);
+  padding-left: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.sub-options .check-row { margin-top: 0; }
+.sub-options .field { margin-top: var(--s1); margin-bottom: 0; }
+
+/* Progress */
+.row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.progress {
+  height: 6px;
+  background: var(--panel-2);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: var(--s3) 0 var(--s2);
+}
+.progress-bar {
+  height: 100%;
+  background: var(--primary);
+  width: 0%;
+  transition: width 0.15s;
+}
+.progress-text {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+.log {
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  max-height: 120px;
+  overflow-y: auto;
+  padding: var(--s2);
+  background: var(--panel-2);
+  border-radius: var(--radius-sm);
+  margin-top: var(--s2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ============================================================
+   HELP TEXT
+   Two variants:
+     .field-hint        always visible, muted, small
+     .field-hint--tip   hidden until .field:hover / :focus-within
+   ============================================================ */
+.field-hint {
+  display: block;
+  margin-top: calc(-1 * var(--s1));       /* pull up under the field */
+  margin-bottom: var(--s2);
+  padding-left: calc(92px + var(--s2));   /* align with control, not label */
+  font-size: var(--font-xs);
+  color: var(--text-disabled);
+  line-height: 1.35;
+}
+.field-hint:last-child { margin-bottom: 0; }
+
+/* Optional: tooltip variant, appears on hover/focus of the surrounding .field */
+.field-hint--tip {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.18s ease, opacity 0.18s ease;
+}
+.field:hover + .field-hint--tip,
+.field:focus-within + .field-hint--tip,
+.field-hint--tip:hover {
+  max-height: 60px;
+  opacity: 1;
+}
+
+.log:empty { display: none; }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Data Merge: Excel → DOCX</h1>
+
+  <div class="layout">
+
+    <!-- ================= LEFT COLUMN ================= -->
+    <div class="col">
+
+      <!-- Excel Source -->
+      <div class="panel">
+        <div class="panel-title">Excel Source</div>
+
+        <div class="field">
+          <label class="field-label">File</label>
+          <div class="file-input">
+            <label class="btn btn-sm">Choose File
+              <input type="file" id="excelInput" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+            </label>
+            <span class="filename" id="excelName">No file selected</span>
+          </div>
+        </div>
+
+        <div class="field hidden" id="sheetField">
+          <label class="field-label" for="sheetSelect">Sheet</label>
+          <select id="sheetSelect"></select>
+        </div>
+      </div>
+
+      <!-- Column Settings -->
+      <div class="panel hidden" id="columnPanel">
+        <div class="panel-title">Column Settings</div>
+
+        <div class="field hidden" id="commonField">
+          <label class="field-label" for="colSelect">Common Column</label>
+          <select id="colSelect">
+            <option value="">(none)</option>
+          </select>
+        </div>
+        <div class="field-hint">
+          In a multi-sheet file, this values from this column in the main sheet will be used to match to entries in other sheets for repeating sections.
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="nameSelect">Name Column</label>
+          <select id="nameSelect">
+            <option value="">(index-based)</option>
+          </select>
+        </div>
+        <div class="field-hint">
+          Values from this column will be used as DOCX file names.
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT COLUMN ================= -->
+    <div class="col">
+
+      <!-- DOCX Template -->
+      <div class="panel">
+        <div class="panel-title">DOCX Template</div>
+
+        <div class="field">
+          <label class="field-label">File</label>
+          <div class="file-input">
+            <label class="btn btn-sm">Choose File
+              <input type="file" id="docxInput" accept=".docx" hidden>
+            </label>
+            <span class="filename" id="docxName">No file selected</span>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top: var(--s2);">
+          <button class="btn btn-sm" id="sampleDownloadBtn" disabled>Download Sample</button>
+          <button class="btn btn-sm" id="sampleUseBtn" disabled>Use Sample Template</button>
+        </div>
+      </div>
+
+      <!-- Join DOCX -->
+      <div class="panel">
+        <div class="panel-title">Join DOCX Files</div>
+
+        <label class="check-row">
+          <input type="checkbox" id="joinCheck" checked>
+          <span>Combine into a single document</span>
+        </label>
+
+        <div class="sub-options" id="joinOptions">
+          <label class="check-row">
+            <input type="radio" name="joinMode" value="pagebreak" id="joinPageBreak" checked>
+            <span>By page break</span>
+          </label>
+
+          <div class="check-row">
+            <input type="radio" name="joinMode" value="newlines" id="joinNewlines">
+            <span>By</span>
+            <input type="number" id="joinCount" value="2" min="0" max="100">
+            <span>newlines</span>
+          </div>
+
+          <div class="field" style="margin-top: var(--s1);">
+            <label class="field-label" for="sortSelect">Sort by</label>
+            <select id="sortSelect">
+              <option value="">(no sort)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ================= ACTIONS (full width) ================= -->
+    <div class="panel full">
+      <div class="row">
+        <button class="btn btn-primary" id="goButton" disabled>Go</button>
+        <button class="btn btn-danger hidden" id="cancelButton">Cancel</button>
+      </div>
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-text" id="progressText">Not Running</div>
+      <div class="log" id="log"></div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/nunjucks/3.2.4/nunjucks.min.js"></script>
+
+<script>
+// =====================================================================
+// STATE
+// =====================================================================
+const state = {
+  sheets: null,
+  primarySheet: null,
+  commonColumn: null,
+  nameColumn: null,
+  sortColumn: null,
+  docxBytes: null,
+  docxIsSample: false,
+  excelName: '',
+  running: false,
+  stopFlag: false,
+};
+
+// =====================================================================
+// NUNJUCKS
+// =====================================================================
+const jinjaEnv = new nunjucks.Environment(null, {
+  autoescape: true,
+  throwOnUndefined: false,
+});
+jinjaEnv.addGlobal('get', (d, k) =>
+  (d != null && d[k] !== undefined && d[k] !== null) ? d[k] : ''
+);
+
+// =====================================================================
+// UTILITIES
+// =====================================================================
+function $(id) { return document.getElementById(id); }
+
+function updateProgress(current, total, msg) {
+  const bar = $('progressBar');
+  const text = $('progressText');
+  if (!current && !total) {
+    bar.style.width = '0%';
+    text.textContent = msg || 'Not Running';
+    return;
+  }
+  const pct = total ? (current / total) * 100 : 0;
+  bar.style.width = pct + '%';
+  const cur = String(current).padStart(String(total).length, ' ');
+  text.textContent = `${cur} / ${total}  |  ${pct.toFixed(1)}%  |  ${msg}`;
+}
+
+function logLine(msg) {
+  const el = $('log');
+  el.textContent += msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+function sanitizeFilename(filename, replacement = '_') {
+  if (filename == null) filename = '';
+  filename = String(filename);
+  let s = filename.replace(/[<>:"/\\|?*\x00-\x1F]/g, replacement);
+  s = s.replace(/^[ .]+|[ .]+$/g, '');
+  const reserved = new Set([
+    'CON', 'PRN', 'AUX', 'NUL',
+    ...Array.from({ length: 9 }, (_, i) => `COM${i + 1}`),
+    ...Array.from({ length: 9 }, (_, i) => `LPT${i + 1}`),
+  ]);
+  if (reserved.has(s.toUpperCase())) s += '_file';
+  return s;
+}
+
+function restructureRow(row) {
+  const nested = {};
+  for (const [col, val] of Object.entries(row)) {
+    const keys = col.split('.');
+    let cur = nested;
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (typeof cur[keys[i]] !== 'object' || cur[keys[i]] === null || Array.isArray(cur[keys[i]])) {
+        cur[keys[i]] = {};
+      }
+      cur = cur[keys[i]];
+    }
+    cur[keys[keys.length - 1]] = val;
+  }
+  return nested;
+}
+
+function getNestedValue(d, dottedKey, defaultVal = '') {
+  if (d != null && dottedKey in d) return d[dottedKey];
+  const keys = dottedKey.split('.');
+  for (const k of keys) {
+    if (d == null) return defaultVal;
+    d = d[k];
+    if (d === undefined || d === null) return defaultVal;
+  }
+  return d;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// =====================================================================
+// DATA LOADING
+// =====================================================================
+async function loadExcel(file) {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  const sheets = {};
+  for (const name of wb.SheetNames) {
+    const ws = wb.Sheets[name];
+    sheets[name] = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+  }
+  if (file.name.toLowerCase().endsWith('.csv')) {
+    const base = file.name.replace(/\.csv$/i, '');
+    const only = wb.SheetNames[0];
+    if (only !== undefined && sheets[only]) {
+      sheets[base] = sheets[only];
+      delete sheets[only];
+    }
+  }
+  return sheets;
+}
+
+// =====================================================================
+// GROUPING + SORT
+// =====================================================================
+function getGroupedDataframes(data, primary, commonColumn) {
+  const groupedData = {};
+  const groups = [];
+
+  for (const row of data[primary] || []) {
+    const group = commonColumn == null ? '__all__' : String(row[commonColumn] ?? '');
+    if (!groups.includes(group)) groups.push(group);
+    const restructured = restructureRow(row);
+    if (!groupedData[group]) groupedData[group] = [];
+    groupedData[group].push(restructured);
+  }
+
+  for (const [sheetName, sheet] of Object.entries(data)) {
+    if (sheetName === primary) continue;
+    for (const row of sheet) {
+      const group = commonColumn == null ? '__all__' : String(row[commonColumn] ?? '');
+      if (!(group in groupedData)) continue;
+      const restructured = restructureRow(row);
+      for (const gRow of groupedData[group]) {
+        if (!sheetName.includes('.')) {
+          if (!gRow[sheetName]) gRow[sheetName] = [];
+          gRow[sheetName].push(restructured);
+        } else {
+          const parts = sheetName.split('.');
+          let targetPath = gRow, lastTargetPath = null, lastName = null;
+          for (const targetName of parts) {
+            if (!(targetName in targetPath)) targetPath[targetName] = {};
+            lastTargetPath = targetPath;
+            lastName = targetName;
+            targetPath = targetPath[targetName];
+          }
+          if (!Array.isArray(lastTargetPath[lastName])) lastTargetPath[lastName] = [];
+          lastTargetPath[lastName].push(restructured);
+        }
+      }
+    }
+  }
+
+  const finalGrouped = [];
+  for (const group of groups) for (const row of groupedData[group]) finalGrouped.push(row);
+  return finalGrouped;
+}
+
+function sortGroupedData(groupedData, sortColumn) {
+  if (!sortColumn) return groupedData;
+  return [...groupedData].sort((a, b) => {
+    const av = getNestedValue(a, sortColumn, '');
+    const bv = getNestedValue(b, sortColumn, '');
+    const an = parseFloat(av), bn = parseFloat(bv);
+    const aNum = !isNaN(an) && String(av).trim() !== '';
+    const bNum = !isNaN(bn) && String(bv).trim() !== '';
+    if (aNum && bNum) return an - bn;
+    return String(av).localeCompare(String(bv));
+  });
+}
+
+// =====================================================================
+// DOCX RENDERING
+// =====================================================================
+function hasSplitTags(textParts) {
+  const combined = textParts.join('');
+  const tagRegex = /\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g;
+  let m;
+  while ((m = tagRegex.exec(combined)) !== null) {
+    const tag = m[0];
+    if (!textParts.some(part => part.includes(tag))) return true;
+  }
+  return false;
+}
+
+function mergeSplitJinjaTags(xml) {
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (para) => {
+    const textParts = [];
+    para.replace(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g, (_, t) => { textParts.push(t); return ''; });
+    const combined = textParts.join('');
+    if (!/\{\{|\{%/.test(combined)) return para;
+    if (textParts.length <= 1) return para;
+    if (!hasSplitTags(textParts)) return para;
+    const pPrMatch = para.match(/<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>/);
+    const pPr = pPrMatch ? pPrMatch[0] : '';
+    const rPrMatch = para.match(/<w:r\b[^>]*>\s*(<w:rPr\b[^>]*>[\s\S]*?<\/w:rPr>)/);
+    const rPr = rPrMatch ? rPrMatch[1] : '';
+    return `<w:p>${pPr}<w:r>${rPr}<w:t xml:space="preserve">${combined}</w:t></w:r></w:p>`;
+  });
+}
+
+async function renderDocx(templateBytes, context) {
+  const zip = await JSZip.loadAsync(templateBytes);
+  const targets = [];
+  for (const name of Object.keys(zip.files)) {
+    if (/^word\/(document|header\d*|footer\d*)\.xml$/.test(name)) targets.push(name);
+  }
+  if (targets.length === 0) throw new Error("Template has no word/document.xml — not a valid .docx?");
+  for (const name of targets) {
+    let xml = await zip.file(name).async('string');
+    xml = mergeSplitJinjaTags(xml);
+    let rendered;
+    try { rendered = jinjaEnv.renderString(xml, context); }
+    catch (e) { throw new Error(`Template render failed in ${name}: ${e.message || e}`); }
+    zip.file(name, rendered);
+  }
+  return await zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
+}
+
+// =====================================================================
+// SAMPLE TEMPLATE GENERATION
+// =====================================================================
+async function buildMinimalDocx(paragraphs) {
+  const zip = new JSZip();
+
+  const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`;
+
+  const RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+  const DOC_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults><w:rPrDefault><w:rPr>
+    <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>
+    <w:sz w:val="22"/>
+  </w:rPr></w:rPrDefault></w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+  </w:style>
+</w:styles>`;
+
+  const paraXml = paragraphs.map(line => {
+    const escaped = String(line).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<w:p><w:r><w:t xml:space="preserve">${escaped}</w:t></w:r></w:p>`;
+  }).join('');
+
+  const DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${paraXml}
+    <w:sectPr>
+      <w:pgSz w:w="12240" w:h="15840"/>
+      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+  zip.file('[Content_Types].xml', CONTENT_TYPES);
+  zip.file('_rels/.rels', RELS);
+  zip.file('word/_rels/document.xml.rels', DOC_RELS);
+  zip.file('word/document.xml', DOCUMENT);
+  zip.file('word/styles.xml', STYLES);
+
+  return await zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    compression: 'DEFLATE',
+  });
+}
+
+function generateSampleLines(context) {
+  const lines = ['--- SAMPLE TEMPLATE ---', '', 'Fields from your data:', ''];
+  function walk(obj, prefix) {
+    for (const [key, val] of Object.entries(obj)) {
+      const path = prefix ? `${prefix}.${key}` : key;
+      if (Array.isArray(val)) {
+        if (val.length > 0 && typeof val[0] === 'object' && !Array.isArray(val[0])) {
+          const loopVar = 'item_' + path.replace(/[^a-zA-Z0-9_]/g, '_');
+          lines.push('');
+          lines.push(`(Repeating section: ${path})`);
+          lines.push(`{% for ${loopVar} in ${path} %}`);
+          for (const ik of Object.keys(val[0])) lines.push(`${ik}: {{ ${loopVar}.${ik} }}`);
+          lines.push('{% endfor %}');
+        }
+      } else if (val !== null && typeof val === 'object') {
+        walk(val, path);
+      } else {
+        lines.push(`${key}: {{ ${path} }}`);
+      }
+    }
+  }
+  walk(context, '');
+  return lines;
+}
+
+async function generateSampleBlob() {
+  const grouped = getGroupedDataframes(state.sheets, state.primarySheet, state.commonColumn);
+  if (!grouped || grouped.length === 0) throw new Error('No data rows found');
+  const lines = generateSampleLines(grouped[0]);
+  return await buildMinimalDocx(lines);
+}
+
+async function downloadSample() {
+  try {
+    const blob = await generateSampleBlob();
+    const base = sanitizeFilename(state.primarySheet || 'sample');
+    downloadBlob(blob, `${base}_sample_template.docx`);
+  } catch (e) {
+    alert('Sample generation failed: ' + (e.message || e));
+    console.error(e);
+  }
+}
+
+async function useSampleTemplate() {
+  try {
+    const blob = await generateSampleBlob();
+    state.docxBytes = await blob.arrayBuffer();
+    state.docxIsSample = true;
+    $('docxName').textContent = 'Sample (generated)';
+    $('docxName').classList.add('has-file');
+    refreshGoButton();
+  } catch (e) {
+    alert('Sample generation failed: ' + (e.message || e));
+    console.error(e);
+  }
+}
+
+// =====================================================================
+// JOINING
+// =====================================================================
+function stripTrailingSectPr(body) {
+  const positions = [];
+  const re = /<w:sectPr(?=[\s>])/g;
+  let m;
+  while ((m = re.exec(body)) !== null) positions.push(m.index);
+  for (let i = positions.length - 1; i >= 0; i--) {
+    const start = positions[i];
+    const closeIdx = body.indexOf('</w:sectPr>', start);
+    if (closeIdx < 0) continue;
+    const end = closeIdx + '</w:sectPr>'.length;
+    if (/^\s*$/.test(body.slice(end))) {
+      return { content: body.slice(0, start), sectPr: body.slice(start, end) };
+    }
+  }
+  return { content: body, sectPr: '' };
+}
+
+async function joinDocxFiles(docxBlobs, separator) {
+  if (docxBlobs.length === 0) throw new Error('No files to join');
+
+  const baseZip = await JSZip.loadAsync(await docxBlobs[0].arrayBuffer());
+  const baseXml = await baseZip.file('word/document.xml').async('string');
+
+  const contents = [];
+  let firstSectPr = '';
+
+  for (let i = 0; i < docxBlobs.length; i++) {
+    const zip = await JSZip.loadAsync(await docxBlobs[i].arrayBuffer());
+    const xml = await zip.file('word/document.xml').async('string');
+    const bodyMatch = xml.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/);
+    if (!bodyMatch) throw new Error('Missing w:body in one of the docx files');
+    const { content, sectPr } = stripTrailingSectPr(bodyMatch[1]);
+    if (i === 0 && sectPr) firstSectPr = sectPr;
+    contents.push(content);
+  }
+
+  let sep = '';
+  if (separator.type === 'newlines') {
+    sep = '<w:p/>'.repeat(Math.max(0, Math.floor(separator.count)));
+  } else if (separator.type === 'pagebreak') {
+    sep = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  }
+
+  const combinedBody = contents.join(sep);
+  const newXml = baseXml.replace(
+    /<w:body\b[^>]*>[\s\S]*<\/w:body>/,
+    `<w:body>${combinedBody}${firstSectPr}</w:body>`
+  );
+  baseZip.file('word/document.xml', newXml);
+
+  return await baseZip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
+}
+
+// =====================================================================
+// ZIP
+// =====================================================================
+async function buildZip(docxFiles, joinedBlob, logs) {
+  const zip = new JSZip();
+  const docxDir = zip.folder('docx');
+  for (const { name, blob } of docxFiles) docxDir.file(name, blob);
+  if (joinedBlob) zip.file('joined.docx', joinedBlob);
+  zip.file('results.json', JSON.stringify(logs, null, 4));
+  return await zip.generateAsync({ type: 'blob' });
+}
+
+// =====================================================================
+// PIPELINE
+// =====================================================================
+async function renderLoop(groupedData, templateBytes) {
+  const logs = { docx: {} };
+  const docxFiles = [];
+  const total = groupedData.length;
+
+  for (let i = 0; i < groupedData.length; i++) {
+    if (state.stopFlag) { logLine('Stopped by user.'); break; }
+    const context = groupedData[i];
+    const idx = i + 1;
+
+    const fallback = String(idx).padStart(6, '0');
+    let filename = state.nameColumn
+      ? String(getNestedValue(context, state.nameColumn, fallback))
+      : 'doc_' + fallback;
+    filename = filename.replace(/\./g, '_');
+    filename = sanitizeFilename(filename);
+
+    updateProgress(idx, total, filename);
+    await new Promise(r => setTimeout(r, 0));
+
+    try {
+      const docxBlob = await renderDocx(templateBytes, context);
+      docxFiles.push({ name: filename + '.docx', blob: docxBlob });
+      logs.docx[filename] = true;
+    } catch (e) {
+      const msg = (e && e.message) ? e.message : String(e);
+      logs.docx[filename] = msg;
+      logLine(`[ERR] ${filename}: ${msg}`);
+    }
+  }
+  return { logs, docxFiles };
+}
+
+async function onGo() {
+  if (state.running) return;
+  if (!state.sheets || !state.docxBytes) return;
+
+  state.running = true;
+  state.stopFlag = false;
+  updateUI(true);
+  $('log').textContent = '';
+  updateProgress(0, 0, 'Starting...');
+
+  try {
+    const sheets = state.sheets;
+    const sheetNames = Object.keys(sheets);
+    let primary = state.primarySheet;
+    if (sheetNames.length === 1) primary = sheetNames[0];
+    if (!primary) throw new Error('No sheet selected.');
+
+    // If the active template is a generated sample, regenerate it so it
+    // reflects the current data shape (sheet / common column / etc.).
+    let templateBytes = state.docxBytes;
+    if (state.docxIsSample) {
+      logLine('Regenerating sample template from current data...');
+      const blob = await generateSampleBlob();
+      templateBytes = await blob.arrayBuffer();
+      state.docxBytes = templateBytes;
+    }
+
+    let dataToUse = sheets;
+    if (sheetNames.length > 1 && !state.commonColumn) dataToUse = { [primary]: sheets[primary] };
+
+    let groupedData = getGroupedDataframes(dataToUse, primary, state.commonColumn);
+    if (!groupedData || groupedData.length === 0) {
+      updateProgress(0, 0, 'No data rows found.');
+      return;
+    }
+
+    if (state.sortColumn) groupedData = sortGroupedData(groupedData, state.sortColumn);
+
+    logLine(`Processing ${groupedData.length} record(s)...`);
+
+    const { logs, docxFiles } = await renderLoop(groupedData, templateBytes);
+
+    let joinedBlob = null;
+    if ($('joinCheck').checked && docxFiles.length > 0) {
+      updateProgress(0, 0, 'Joining DOCX files...');
+      try {
+        const mode = document.querySelector('input[name="joinMode"]:checked').value;
+        const separator = mode === 'pagebreak'
+          ? { type: 'pagebreak' }
+          : { type: 'newlines', count: parseInt($('joinCount').value, 10) || 0 };
+        joinedBlob = await joinDocxFiles(docxFiles.map(f => f.blob), separator);
+        logs['joined.docx'] = true;
+        logLine(`Joined ${docxFiles.length} files → joined.docx`);
+      } catch (e) {
+        const msg = (e && e.message) ? e.message : String(e);
+        logs['joined.docx'] = msg;
+        logLine(`[JOIN ERR] ${msg}`);
+      }
+    }
+
+    updateProgress(0, 0, 'Zipping...');
+    const zipBlob = await buildZip(docxFiles, joinedBlob, logs);
+    const baseName = sanitizeFilename(primary);
+    const excelBase = (state.excelName || 'output').replace(/\.[^.]+$/, '');
+    downloadBlob(zipBlob, `${baseName} - ${excelBase}.zip`);
+    logLine(`Downloaded: ${baseName} - ${excelBase}.zip`);
+    updateProgress(0, 0, 'Done.');
+  } catch (e) {
+    const msg = (e && e.message) ? e.message : String(e);
+    updateProgress(0, 0, 'Error: ' + msg);
+    logLine('[FATAL] ' + msg);
+    console.error(e);
+  } finally {
+    state.running = false;
+    updateUI(false);
+  }
+}
+
+// =====================================================================
+// UI STATE
+// =====================================================================
+function canGenerateSample() {
+  if (!state.sheets) return false;
+  if (!state.primarySheet) return false;
+  const multiSheet = Object.keys(state.sheets).length > 1;
+  if (multiSheet && !state.commonColumn) return false;
+  return true;
+}
+
+function updateUI(running) {
+  $('goButton').classList.toggle('hidden', running);
+  $('cancelButton').classList.toggle('hidden', !running);
+
+  $('excelInput').disabled = running;
+  $('docxInput').disabled = running;
+  $('joinCheck').disabled = running;
+  $('sheetSelect').disabled = running;
+
+  const multiSheet = state.sheets && Object.keys(state.sheets).length > 1;
+
+  $('sheetField').classList.toggle('hidden', !multiSheet);
+  $('columnPanel').classList.toggle('hidden', !state.sheets);
+  $('commonField').classList.toggle('hidden', !multiSheet);
+
+  $('joinOptions').classList.toggle('hidden', !$('joinCheck').checked);
+  $('joinCount').disabled = running || !$('joinCheck').checked || !$('joinNewlines').checked;
+
+  refreshGoButton();
+  refreshSampleButtons();
+}
+
+function refreshGoButton() {
+  const ready = !!(state.sheets && state.docxBytes && state.primarySheet);
+  $('goButton').disabled = !ready || state.running;
+}
+
+function refreshSampleButtons() {
+  const can = canGenerateSample();
+  $('sampleDownloadBtn').disabled = state.running || !can;
+  $('sampleUseBtn').disabled = state.running || !can;
+}
+
+function refreshSheetUI() {
+  const sheetNames = Object.keys(state.sheets || {});
+  const sheetSelect = $('sheetSelect');
+  sheetSelect.innerHTML = '';
+  for (const name of sheetNames) {
+    const rows = state.sheets[name] || [];
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = `${name}  (${rows.length})`;
+    sheetSelect.appendChild(opt);
+  }
+
+  if (sheetNames.length === 1) {
+    state.primarySheet = sheetNames[0];
+    sheetSelect.value = state.primarySheet;
+  } else if (sheetNames.length > 1) {
+    if (!sheetNames.includes(state.primarySheet)) state.primarySheet = sheetNames[0];
+    sheetSelect.value = state.primarySheet;
+  } else {
+    state.primarySheet = null;
+  }
+
+  refreshNameUI();
+  refreshColUI();
+  refreshSortUI();
+  updateUI(state.running);
+}
+
+function refreshNameUI() {
+  const nameSelect = $('nameSelect');
+  nameSelect.innerHTML = '<option value="">(index-based)</option>';
+  if (!state.primarySheet || !state.sheets || !state.sheets[state.primarySheet]) return;
+  const rows = state.sheets[state.primarySheet];
+  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  for (const col of columns) {
+    const opt = document.createElement('option');
+    opt.value = col;
+    opt.textContent = col;
+    nameSelect.appendChild(opt);
+  }
+  if (state.nameColumn && columns.includes(state.nameColumn)) nameSelect.value = state.nameColumn;
+  else { state.nameColumn = null; nameSelect.value = ''; }
+}
+
+function refreshColUI() {
+  const colSelect = $('colSelect');
+  colSelect.innerHTML = '<option value="">(none)</option>';
+  const sheetNames = Object.keys(state.sheets || {});
+  if (sheetNames.length <= 1 || !state.primarySheet) return;
+
+  const primaryRows = state.sheets[state.primarySheet] || [];
+  const primaryCols = primaryRows.length > 0 ? Object.keys(primaryRows[0]) : [];
+  const otherCols = new Set();
+  for (const [name, rows] of Object.entries(state.sheets)) {
+    if (name === state.primarySheet) continue;
+    if (rows.length > 0) for (const c of Object.keys(rows[0])) otherCols.add(c);
+  }
+  const common = primaryCols.filter(c => otherCols.has(c));
+  for (const col of common) {
+    const opt = document.createElement('option');
+    opt.value = col;
+    opt.textContent = col;
+    colSelect.appendChild(opt);
+  }
+  if (state.commonColumn && common.includes(state.commonColumn)) colSelect.value = state.commonColumn;
+  else { state.commonColumn = null; colSelect.value = ''; }
+}
+
+function refreshSortUI() {
+  const sortSelect = $('sortSelect');
+  sortSelect.innerHTML = '<option value="">(no sort)</option>';
+  if (!state.primarySheet || !state.sheets || !state.sheets[state.primarySheet]) return;
+  const rows = state.sheets[state.primarySheet];
+  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  for (const col of columns) {
+    const opt = document.createElement('option');
+    opt.value = col;
+    opt.textContent = col;
+    sortSelect.appendChild(opt);
+  }
+  if (state.sortColumn && columns.includes(state.sortColumn)) sortSelect.value = state.sortColumn;
+  else { state.sortColumn = null; sortSelect.value = ''; }
+}
+
+// =====================================================================
+// EVENTS
+// =====================================================================
+$('excelInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    state.sheets = await loadExcel(file);
+    state.excelName = file.name;
+    state.primarySheet = null;
+    state.commonColumn = null;
+    state.nameColumn = null;
+    state.sortColumn = null;
+    $('excelName').textContent = file.name;
+    $('excelName').classList.add('has-file');
+    refreshSheetUI();
+  } catch (err) {
+    console.error(err);
+    alert('Error loading spreadsheet: ' + err.message);
+    state.sheets = null;
+    $('excelName').textContent = 'No file selected';
+    $('excelName').classList.remove('has-file');
+    updateUI(false);
+  }
+});
+
+$('docxInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    state.docxBytes = await file.arrayBuffer();
+    state.docxIsSample = false;
+    $('docxName').textContent = file.name;
+    $('docxName').classList.add('has-file');
+    refreshGoButton();
+  } catch (err) {
+    alert('Error loading DOCX: ' + err.message);
+    state.docxBytes = null;
+    state.docxIsSample = false;
+    $('docxName').textContent = 'No file selected';
+    $('docxName').classList.remove('has-file');
+    refreshGoButton();
+  }
+});
+
+$('sheetSelect').addEventListener('change', (e) => {
+  state.primarySheet = e.target.value;
+  refreshNameUI();
+  refreshColUI();
+  refreshSortUI();
+  updateUI(false);
+});
+
+$('colSelect').addEventListener('change', (e) => {
+  state.commonColumn = e.target.value || null;
+  refreshSampleButtons();
+});
+
+$('nameSelect').addEventListener('change', (e) => {
+  state.nameColumn = e.target.value || null;
+});
+
+$('sortSelect').addEventListener('change', (e) => {
+  state.sortColumn = e.target.value || null;
+});
+
+$('joinCheck').addEventListener('change', () => {
+  $('joinOptions').classList.toggle('hidden', !$('joinCheck').checked);
+  $('joinCount').disabled = !$('joinCheck').checked || !$('joinNewlines').checked;
+});
+
+document.querySelectorAll('input[name="joinMode"]').forEach(r => {
+  r.addEventListener('change', () => {
+    $('joinCount').disabled = !$('joinCheck').checked || !$('joinNewlines').checked;
+  });
+});
+
+$('sampleDownloadBtn').addEventListener('click', downloadSample);
+$('sampleUseBtn').addEventListener('click', useSampleTemplate);
+$('goButton').addEventListener('click', onGo);
+$('cancelButton').addEventListener('click', () => {
+  state.stopFlag = true;
+  updateProgress(0, 0, 'Cancelling...');
+});
+
+updateUI(false);
+</script>
+</body>
+</html>
