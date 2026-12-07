@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<!-- Description: View the contents of an XLSX file -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XLSX Viewer</title>
+<style>
+  * { box-sizing: border-box; }
+
+  /* ---------- Theme variants (on <html data-theme="...">) ---------- */
+  :root {
+    --bg: #f4f6fa;
+    --panel: #ffffff;
+    --text: #161a21;
+    --muted: #6b7280;
+    --border: #d9dee8;
+    --accent: #2563eb;
+    --accent-contrast: #ffffff;
+    --head: #eef2f8;
+    --row-alt: #f8fafd;
+    --hover: #e7eefc;
+    --danger: #c62828;
+    --shadow: 0 1px 3px rgba(16, 24, 40, .08);
+  }
+
+  /* darker dark theme */
+  html[data-theme="dark"] {
+    --bg: #04060a;
+    --panel: #090d13;
+    --text: #dfe6ef;
+    --muted: #7f8da0;
+    --border: #1a222c;
+    --accent: #4d8dff;
+    --accent-contrast: #02060e;
+    --head: #0e141c;
+    --row-alt: #0b1017;
+    --hover: #17202b;
+    --danger: #ff7b72;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .75);
+  }
+
+  html[data-theme="sepia"] {
+    --bg: #f4ecdc;
+    --panel: #fbf5e9;
+    --text: #43382a;
+    --muted: #8a7a63;
+    --border: #ddcfb4;
+    --accent: #a4692a;
+    --accent-contrast: #fff8ee;
+    --head: #efe3cc;
+    --row-alt: #f7efdf;
+    --hover: #ecdfc6;
+    --danger: #a8331f;
+    --shadow: 0 1px 3px rgba(90, 70, 40, .12);
+  }
+
+  html[data-theme="ocean"] {
+    --bg: #071a26;
+    --panel: #0c2635;
+    --text: #d8f1fb;
+    --muted: #7fb2c9;
+    --border: #154256;
+    --accent: #20c4d6;
+    --accent-contrast: #04212b;
+    --head: #10303f;
+    --row-alt: #0e2a39;
+    --hover: #14475c;
+    --danger: #ff8a80;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  }
+
+  html[data-theme="contrast"] {
+    --bg: #000000;
+    --panel: #000000;
+    --text: #ffffff;
+    --muted: #ffd400;
+    --border: #ffffff;
+    --accent: #ffd400;
+    --accent-contrast: #000000;
+    --head: #101010;
+    --row-alt: #0a0a0a;
+    --hover: #232323;
+    --danger: #ff5555;
+    --shadow: none;
+  }
+
+  /* ---------- Layout ---------- */
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    transition: background-color .18s ease, color .18s ease;
+  }
+
+  /* ---------- Top bar (hidden once a workbook is loaded) ---------- */
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  body.has-file:not(.show-topbar) .topbar { display: none; }
+
+  .brand {
+    font-weight: 700;
+    letter-spacing: .2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .brand .logo { color: var(--accent); font-size: 18px; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 1;
+    justify-content: flex-end;
+    min-width: 260px;
+  }
+
+  input[type="text"], select, .btn {
+    font: inherit;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 7px 10px;
+    outline: none;
+  }
+
+  #urlInput {
+    flex: 1 1 240px;
+    max-width: 520px;
+    min-width: 160px;
+  }
+
+  input[type="text"]:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+
+  .btn {
+    cursor: pointer;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-color: transparent;
+    font-weight: 600;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+
+  .btn.ghost {
+    background: transparent;
+    color: var(--text);
+    border-color: var(--border);
+    font-weight: 500;
+  }
+  .btn.ghost:hover { background: var(--hover); filter: none; }
+
+  .btn.small { padding: 5px 10px; font-size: 12.5px; border-radius: 7px; }
+
+  .file-btn input[type="file"] { display: none; }
+
+  select { cursor: pointer; }
+
+  /* ---------- Menu bar: sheet tabs + right-side controls ---------- */
+  .menubar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    padding: 0 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    z-index: 6;            /* always above the table */
+  }
+
+  .tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 7px 0 6px;
+    scrollbar-width: thin;
+  }
+
+  .tab {
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: background-color .12s ease, color .12s ease;
+  }
+  .tab:hover { background: var(--hover); color: var(--text); }
+  .tab.active {
+    background: var(--hover);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .tab .count {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+    border-radius: 999px;
+    padding: 0 7px;
+    line-height: 17px;
+  }
+
+  .menubar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding: 6px 0;
+  }
+
+  body:not(.has-file) #summarizeBtn,
+  body:not(.has-file) #openBtn { display: none; }
+
+  /* ---------- Table ---------- */
+  .table-wrap {
+    flex: 1 1 0;          /* zero basis: never squeezes the bars above */
+    min-height: 0;
+    overflow: auto;
+    background: var(--panel);
+  }
+
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: max-content;
+    min-width: 100%;
+    font-size: 13px;
+  }
+
+  th, td {
+    padding: 7px 11px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--head);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    box-shadow: inset 0 -1px 0 var(--border);
+  }
+  thead th:hover { background: var(--hover); }
+  thead th.sorted { color: var(--accent); }
+
+  .arrow {
+    display: inline-block;
+    min-width: 11px;
+    margin-left: 5px;
+    font-size: 10px;
+    opacity: .95;
+  }
+
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  tbody tr:nth-child(even) { background: var(--row-alt); }
+  tbody tr:hover { background: var(--hover); }
+
+  /* index column, sticky left + sortable */
+  th.idx, td.idx {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 1%;
+    text-align: right;
+    color: var(--muted);
+    background: var(--panel);
+    font-variant-numeric: tabular-nums;
+  }
+  th.idx { z-index: 3; background: var(--head); cursor: pointer; }
+  th.idx:hover { background: var(--hover); }
+  th.idx.sorted { color: var(--accent); }
+  tbody tr:nth-child(even) td.idx { background: var(--row-alt); }
+  tbody tr:hover td.idx { background: var(--hover); }
+
+  .empty {
+    padding: 56px 20px;
+    text-align: center;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  .note {
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ---------- Status bar ---------- */
+  .statusbar {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .statusbar.err { color: var(--danger); font-weight: 600; }
+  .statusbar.ok { color: var(--text); }
+
+  /* ---------- Summarize modal ---------- */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, .45);
+  }
+  .modal-backdrop.hidden { display: none; }
+
+  .modal {
+    width: 100%;
+    max-width: 560px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, .35);
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+  }
+
+  .modal-body {
+    padding: 16px;
+    overflow: auto;
+  }
+
+  .sum-pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .sum-pick label { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .sum-pick select { flex: 1 1 auto; min-width: 0; }
+
+  .sum-title { margin: 0 0 8px; font-weight: 700; }
+  .sum-note { margin: 0 0 10px; color: var(--muted); }
+
+  .sum-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 0;
+  }
+  .sum-table th, .sum-table td {
+    border: none;
+    border-bottom: 1px solid var(--border);
+    padding: 7px 8px;
+    text-align: left;
+    vertical-align: top;
+    max-width: none;
+    white-space: normal;
+    word-break: break-word;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .sum-table tr:last-child th, .sum-table tr:last-child td { border-bottom: none; }
+  .sum-table th { color: var(--muted); font-weight: 500; width: 40%; }
+  .sum-table td { font-variant-numeric: tabular-nums; }
+
+  /* ---------- Drag & drop overlay ---------- */
+  body.dragging::after {
+    content: "Drop spreadsheet to load";
+    position: fixed;
+    inset: 14px;
+    display: grid;
+    place-items: center;
+    border: 3px dashed var(--accent);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    color: var(--accent);
+    font-size: 22px;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  @media (max-width: 640px) {
+    .brand { font-size: 13px; }
+    #urlInput { flex-basis: 100%; max-width: none; }
+    .menubar { flex-wrap: wrap; padding-bottom: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="logo">▤</span> XLSX Viewer</div>
+  <div class="controls">
+    <input id="urlInput" type="text" spellcheck="false" autocomplete="off"
+           placeholder="Paste an .xlsx URL and press Enter…">
+    <button id="loadBtn" class="btn ghost file-btn" type="button">Load from URL</button>
+    <label class="btn file-btn">
+      Choose file
+      <input type="file" id="fileInput"
+             accept=".xlsx,.xlsm,.xlsb,.xls,.csv,.ods,.txt">
+    </label>
+  </div>
+</header>
+
+<div class="menubar">
+  <nav id="tabs" class="tabs"></nav>
+  <div class="menubar-right">
+    <button id="summarizeBtn" class="btn ghost small" type="button"
+            title="Summarize a column">Σ Summarize</button>
+    <button id="openBtn" class="btn ghost small" type="button"
+            title="Show the file bar">Open</button>
+    <select id="themeSelect" title="Theme">
+      <option value="light">☀ Light</option>
+      <option value="dark">☾ Dark</option>
+      <option value="sepia">📜 Sepia</option>
+      <option value="ocean">🌊 Ocean</option>
+      <option value="contrast">◐ High contrast</option>
+    </select>
+  </div>
+</div>
+
+<main id="tableWrap" class="table-wrap"></main>
+<footer id="status" class="statusbar">Ready.</footer>
+
+<div id="modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+     aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="modalTitle">Σ Summarize column</span>
+      <button type="button" id="modalClose" class="btn ghost small"
+              title="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="sum-pick">
+        <label for="summarizeCol">Column</label>
+        <select id="summarizeCol"></select>
+      </div>
+      <div id="summarizeResult"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     Config
+     ============================================================ */
+  const MAX_ROWS = 10000;                 // render cap for huge sheets
+  const THEMES = ['light', 'dark', 'sepia', 'ocean', 'contrast'];
+  const XLSX_SOURCES = [
+    'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
+  ];
+
+  /* ============================================================
+     DOM
+     ============================================================ */
+  const $ = (s) => document.querySelector(s);
+  const el = {
+    tabs:            $('#tabs'),
+    tableWrap:       $('#tableWrap'),
+    status:          $('#status'),
+    url:             $('#urlInput'),
+    load:            $('#loadBtn'),
+    file:            $('#fileInput'),
+    theme:           $('#themeSelect'),
+    summarizeBtn:    $('#summarizeBtn'),
+    openBtn:         $('#openBtn'),
+    modal:           $('#modal'),
+    modalClose:      $('#modalClose'),
+    summarizeCol:    $('#summarizeCol'),
+    summarizeResult: $('#summarizeResult')
+  };
+
+  /* ============================================================
+     State
+     ============================================================ */
+  let sheets = [];   // [{ name, header[], rows[][], total, sortCol, sortDir }]
+  let active = 0;
+
+  /* ============================================================
+     Small helpers
+     ============================================================ */
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
+
+  function fmt(v) {
+    if (v === null || v === undefined) return '';
+    if (v instanceof Date) {
+      if (isNaN(v)) return '';
+      const hasTime = v.getHours() || v.getMinutes() || v.getSeconds();
+      return hasTime ? v.toLocaleString() : v.toLocaleDateString();
+    }
+    if (typeof v === 'number') return String(v);
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    return String(v);
+  }
+
+  function fmtNum(n) {
+    if (!isFinite(n)) return String(n);
+    if (Number.isInteger(n) && Math.abs(n) < 1e21) return n.toLocaleString();
+    return n.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  }
+
+  function setStatus(msg, kind) {
+    el.status.textContent = msg;
+    el.status.className = 'statusbar' + (kind ? ' ' + kind : '');
+  }
+
+  /* ============================================================
+     Theme handling
+     ============================================================ */
+  function applyTheme(t) {
+    if (!THEMES.includes(t)) t = 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    if (el.theme) el.theme.value = t;
+    try { localStorage.setItem('xlsxviewer.theme', t); } catch (e) { /* ignore */ }
+  }
+
+  function initTheme() {
+    let t = null;
+    try { t = localStorage.getItem('xlsxviewer.theme'); } catch (e) { /* ignore */ }
+    if (!t) {
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        ? 'dark' : 'light';
+    }
+    applyTheme(t);
+  }
+
+  /* ============================================================
+     XLSX library loading (with fallbacks)
+     ============================================================ */
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('Failed to load ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureXLSX() {
+    if (window.XLSX) return;
+    for (const src of XLSX_SOURCES) {
+      try {
+        await loadScript(src);
+        if (window.XLSX) return;
+      } catch (e) { /* try next mirror */ }
+    }
+    throw new Error('Could not load the XLSX parser library (are you offline?).');
+  }
+
+  /* ============================================================
+     Workbook parsing
+     ============================================================ */
+  function parseWorkbook(data) {
+    const wb = XLSX.read(data, { type: 'array', cellDates: true });
+    const out = [];
+
+    for (const name of wb.SheetNames) {
+      const ws = wb.Sheets[name];
+      let aoa = [];
+      if (ws && ws['!ref']) {
+        aoa = XLSX.utils.sheet_to_json(ws, {
+          header: 1,
+          raw: true,
+          defval: null,
+          blankrows: false
+        });
+      }
+
+      let width = 0;
+      for (const r of aoa) if (r && r.length > width) width = r.length;
+
+      const headerRow = aoa.length ? (aoa[0] || []) : [];
+      const rows = [];
+      for (let i = 1; i < aoa.length; i++) {
+        const r = aoa[i] || [];
+        const o = new Array(width);
+        for (let c = 0; c < width; c++) o[c] = (r[c] === undefined ? null : r[c]);
+        rows.push(o);
+      }
+
+      const header = new Array(width);
+      for (let c = 0; c < width; c++) {
+        const v = headerRow[c];
+        header[c] = (v === null || v === undefined || v === '')
+          ? XLSX.utils.encode_col(c)
+          : v;
+      }
+
+      out.push({
+        name: name,
+        header: header,
+        rows: rows,
+        total: rows.length,
+        sortCol: null,        // null = unsorted, -1 = index column, >=0 = data column
+        sortDir: 1
+      });
+    }
+
+    if (!out.length) throw new Error('The workbook contains no sheets.');
+
+    sheets = out;
+    active = 0;
+    render();
+  }
+
+  /* ============================================================
+     Sorting
+     ============================================================ */
+  function makeComparator(sheet) {
+    const c = sheet.sortCol;
+    const dir = sheet.sortDir;
+
+    return function (A, B) {
+      if (c === -1) return (A.i - B.i) * dir;   // original row order
+
+      const av = A.r[c];
+      const bv = B.r[c];
+      const ae = (av === null || av === undefined || av === '');
+      const be = (bv === null || bv === undefined || bv === '');
+
+      if (ae || be) return (ae && be) ? (A.i - B.i) : (ae ? 1 : -1);
+
+      let r;
+      if (typeof av === 'number' && typeof bv === 'number') {
+        r = av - bv;
+      } else if (av instanceof Date && bv instanceof Date) {
+        r = av.getTime() - bv.getTime();
+      } else if (typeof av === 'boolean' && typeof bv === 'boolean') {
+        r = av === bv ? 0 : (av ? 1 : -1);
+      } else {
+        r = String(av).localeCompare(String(bv), undefined, {
+          numeric: true,
+          sensitivity: 'base'
+        });
+      }
+
+      if (r === 0) return A.i - B.i;   // stable
+      return r * dir;
+    };
+  }
+
+  /* ============================================================
+     Rendering
+     ============================================================ */
+  function render() {
+    renderTabs();
+    renderTable();
+  }
+
+  function renderTabs() {
+    if (!sheets.length) { el.tabs.innerHTML = ''; return; }
+
+    el.tabs.innerHTML = sheets.map((s, i) =>
+      '<button type="button" class="tab' + (i === active ? ' active' : '') +
+      '" data-i="' + i + '" title="' + esc(s.name) + '">' +
+        esc(s.name) +
+        '<span class="count">' + s.total.toLocaleString() + '</span>' +
+      '</button>'
+    ).join('');
+  }
+
+  function renderTable() {
+    const wrap = el.tableWrap;
+
+    if (!sheets.length) {
+      wrap.innerHTML = '<div class="empty">No workbook loaded.<br>' +
+        'Choose a file, paste an .xlsx URL above, or drop a file anywhere on this page.</div>';
+      return;
+    }
+
+    const s = sheets[active];
+    const nCols = s.header.length;
+
+    if (!nCols) {
+      wrap.innerHTML = '<div class="empty">Sheet &ldquo;' + esc(s.name) + '&rdquo; is empty.</div>';
+      return;
+    }
+
+    // Pair each row with its original index so sorting is stable & row numbers are kept
+    const items = s.rows.map((r, i) => ({ r: r, i: i }));
+    if (s.sortCol !== null) items.sort(makeComparator(s));
+
+    const total = items.length;
+    const shown = total > MAX_ROWS ? items.slice(0, MAX_ROWS) : items;
+
+    const parts = [];
+
+    // ----- header -----
+    const idxSorted = (s.sortCol === -1);
+    const idxArrow = idxSorted ? (s.sortDir > 0 ? '▲' : '▼') : '';
+    const idxAria = idxSorted ? (s.sortDir > 0 ? 'ascending' : 'descending') : 'none';
+
+    parts.push('<table><thead><tr>');
+    parts.push(
+      '<th class="idx' + (idxSorted ? ' sorted' : '') + '" data-col="-1"' +
+      ' aria-sort="' + idxAria + '" title="Sort by original row number">#' +
+      '<span class="arrow">' + idxArrow + '</span></th>'
+    );
+
+    for (let c = 0; c < nCols; c++) {
+      const sorted = (s.sortCol === c);
+      const arrow = sorted ? (s.sortDir > 0 ? '▲' : '▼') : '';
+      const aria = sorted ? (s.sortDir > 0 ? 'ascending' : 'descending') : 'none';
+      parts.push(
+        '<th data-col="' + c + '" class="' + (sorted ? 'sorted' : '') +
+        '" aria-sort="' + aria + '" title="' + esc(fmt(s.header[c])) + '">' +
+          esc(fmt(s.header[c])) +
+          '<span class="arrow">' + arrow + '</span>' +
+        '</th>'
+      );
+    }
+    parts.push('</tr></thead><tbody>');
+
+    // ----- body -----
+    for (let k = 0; k < shown.length; k++) {
+      const it = shown[k];
+      parts.push('<tr>');
+      parts.push('<td class="idx">' + (it.i + 1) + '</td>');
+      for (let c = 0; c < nCols; c++) {
+        const v = it.r[c];
+        const cls = (typeof v === 'number') ? ' class="num"' : '';
+        parts.push('<td' + cls + '>' + esc(fmt(v)) + '</td>');
+      }
+      parts.push('</tr>');
+    }
+
+    parts.push('</tbody></table>');
+    wrap.innerHTML = parts.join('');
+
+    if (total > MAX_ROWS) {
+      wrap.insertAdjacentHTML('beforeend',
+        '<div class="note">Showing the first ' + MAX_ROWS.toLocaleString() +
+        ' of ' + total.toLocaleString() + ' rows (display limit).</div>');
+    }
+  }
+
+  /* ============================================================
+     Column summary
+     ============================================================ */
+  function minMax(arr) {
+    let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+    return [mn, mx];
+  }
+
+  function numericStats(a) {
+    const n = a.length;
+    let sum = 0;
+    const [mn, mx] = minMax(a);
+    for (let i = 0; i < n; i++) sum += a[i];
+    const avg = sum / n;
+
+    const sorted = a.slice().sort((x, y) => x - y);
+    const median = (n % 2)
+      ? sorted[(n - 1) / 2]
+      : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+
+    let sq = 0;
+    for (let i = 0; i < n; i++) sq += (a[i] - avg) * (a[i] - avg);
+    const sd = Math.sqrt(sq / n);
+
+    return [
+      ['Type', 'Numbers'],
+      ['Count', n.toLocaleString()],
+      ['Sum', fmtNum(sum)],
+      ['Average', fmtNum(avg)],
+      ['Min', fmtNum(mn)],
+      ['Max', fmtNum(mx)],
+      ['Median', fmtNum(median)],
+      ['Std. deviation', fmtNum(sd)]
+    ];
+  }
+
+  function topTexts(a, k) {
+    const counts = new Map();
+    for (let i = 0; i < a.length; i++) {
+      const key = String(a[i]);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((x, y) => (y[1] - x[1]) || String(x[0]).localeCompare(String(y[0])))
+      .slice(0, k);
+  }
+
+  function textStats(a) {
+    const top = topTexts(a, 5);
+    return [
+      ['Type', 'Text'],
+      ['Count', a.length.toLocaleString()],
+      ['Unique values', new Set(a.map(String)).size.toLocaleString()],
+      ['Most frequent', top.map(([k, c]) => k + ' ×' + c.toLocaleString()).join(' · ')]
+    ];
+  }
+
+  function computeSummary(sheet, col) {
+    const rows = sheet.rows;
+    const values = [];
+    let empty = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+      const v = rows[i][col];
+      if (v === null || v === undefined || v === '') { empty++; continue; }
+      values.push(v);
+    }
+
+    const title = fmt(sheet.header[col]);
+    const out = [
+      ['Rows in sheet', rows.length.toLocaleString()],
+      ['Non-empty values', values.length.toLocaleString()]
+    ];
+    if (empty) out.push(['Empty cells', empty.toLocaleString()]);
+
+    if (!values.length) {
+      return { title: title, rows: out, note: 'No non-empty values in this column.' };
+    }
+
+    // -------- classify ----------
+    const nums = [], dates = [], bools = [], texts = [];
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      if (typeof v === 'number') {
+        if (isFinite(v)) nums.push(v); else texts.push(String(v));
+      } else if (v instanceof Date) {
+        if (!isNaN(v)) dates.push(v); else texts.push(String(v));
+      } else if (typeof v === 'boolean') {
+        bools.push(v);
+      } else {
+        texts.push(v);
+      }
+    }
+
+    const n = values.length;
+
+    if (dates.length === n) {
+      const times = dates.map((d) => d.getTime());
+      const [mn, mx] = minMax(times);
+      const span = Math.round((mx - mn) / 86400000);
+      let sumT = 0;
+      for (let i = 0; i < times.length; i++) sumT += times[i];
+
+      out.push(['Type', 'Dates']);
+      out.push(['Count', n.toLocaleString()]);
+      out.push(['Earliest', new Date(mn).toLocaleString()]);
+      out.push(['Latest', new Date(mx).toLocaleString()]);
+      out.push(['Range', span.toLocaleString() + ' day' + (span === 1 ? '' : 's')]);
+      out.push(['Average date', new Date(sumT / n).toLocaleString()]);
+    } else if (nums.length === n) {
+      out.push(...numericStats(nums));
+    } else if (bools.length === n) {
+      let t = 0;
+      for (let i = 0; i < bools.length; i++) if (bools[i]) t++;
+      out.push(['Type', 'Booleans']);
+      out.push(['Count', n.toLocaleString()]);
+      out.push(['TRUE', t.toLocaleString() + ' (' + (100 * t / n).toFixed(1) + '%)']);
+      out.push(['FALSE', (n - t).toLocaleString() + ' (' + (100 * (n - t) / n).toFixed(1) + '%)']);
+    } else if (texts.length === n) {
+      out.push(...textStats(texts));
+    } else {
+      out.push(['Type', 'Mixed']);
+      out.push(['Numbers', nums.length.toLocaleString()]);
+      out.push(['Dates', dates.length.toLocaleString()]);
+      out.push(['Booleans', bools.length.toLocaleString()]);
+      out.push(['Text', texts.length.toLocaleString()]);
+
+      if (nums.length) out.push(...numericStats(nums).slice(1));
+
+      if (dates.length) {
+        const times = dates.map((d) => d.getTime());
+        const [mn, mx] = minMax(times);
+        out.push(['Earliest date', new Date(mn).toLocaleString()]);
+        out.push(['Latest date', new Date(mx).toLocaleString()]);
+      }
+
+      if (bools.length) {
+        let t = 0;
+        for (let i = 0; i < bools.length; i++) if (bools[i]) t++;
+        out.push(['TRUE / FALSE', t.toLocaleString() + ' / ' + (bools.length - t).toLocaleString()]);
+      }
+
+      if (texts.length) {
+        out.push(['Most frequent text',
+          topTexts(texts, 3).map(([k, c]) => k + ' ×' + c.toLocaleString()).join(' · ')]);
+      }
+    }
+
+    return { title: title, rows: out };
+  }
+
+  function renderSummary(res) {
+    const body = res.rows.map(([k, v]) =>
+      '<tr><th>' + esc(k) + '</th><td>' +
+      (v === '' ? '' : esc(String(v))) + '</td></tr>'
+    ).join('');
+
+    return '<p class="sum-title">' + esc(res.title) + '</p>' +
+      (res.note ? '<p class="sum-note">' + esc(res.note) + '</p>' : '') +
+      '<table class="sum-table"><tbody>' + body + '</tbody></table>';
+  }
+
+  function runSummarize() {
+    if (!sheets.length) return;
+    const s = sheets[active];
+    const col = Number(el.summarizeCol.value);
+    if (!isFinite(col) || col < 0 || col >= s.header.length) return;
+    el.summarizeResult.innerHTML = renderSummary(computeSummary(s, col));
+  }
+
+  function openSummarizeModal() {
+    if (!sheets.length) return;
+    const s = sheets[active];
+    if (!s.header.length) {
+      setStatus('This sheet has no columns to summarize.', 'err');
+      return;
+    }
+
+    el.summarizeCol.innerHTML = s.header.map((h, i) =>
+      '<option value="' + i + '">' + esc(fmt(h)) + '</option>'
+    ).join('');
+    el.summarizeResult.innerHTML = '';
+    el.modal.classList.remove('hidden');
+    runSummarize();
+    el.summarizeCol.focus();
+  }
+
+  function closeModal() {
+    el.modal.classList.add('hidden');
+  }
+
+  /* ============================================================
+     Loading
+     ============================================================ */
+  function setHasFile(on) {
+    document.body.classList.toggle('has-file', on);
+  }
+
+  function syncOpenBtn() {
+    const shown = document.body.classList.contains('show-topbar');
+    el.openBtn.textContent = shown ? 'Close' : 'Open';
+    el.openBtn.title = shown ? 'Hide the file bar' : 'Show the file bar';
+  }
+
+  function loadArrayBuffer(buf, label) {
+    if (!window.XLSX) {
+      setStatus('The parser library is not ready yet — please try again in a moment.', 'err');
+      return;
+    }
+    if (!buf || !buf.byteLength) {
+      setStatus('“' + label + '” appears to be empty.', 'err');
+      return;
+    }
+    try {
+      parseWorkbook(buf);
+
+      // Hide the file bar now that a workbook is open
+      document.body.classList.remove('show-topbar');
+      setHasFile(true);
+      syncOpenBtn();
+
+      const rows = sheets.reduce((a, s) => a + s.total, 0);
+      setStatus('Loaded ' + label + ' — ' + sheets.length + ' sheet' +
+        (sheets.length === 1 ? '' : 's') + ', ' + rows.toLocaleString() + ' rows.', 'ok');
+    } catch (err) {
+      console.error(err);
+      setStatus('Could not parse “' + label + '”: ' + err.message, 'err');
+    }
+  }
+
+  async function loadFile(file) {
+    setStatus('Reading ' + file.name + ' …');
+    try {
+      const buf = await file.arrayBuffer();
+      loadArrayBuffer(buf, file.name);
+    } catch (err) {
+      setStatus('Could not read the file: ' + err.message, 'err');
+    }
+  }
+
+  async function loadFromUrl(rawUrl) {
+    const url = (rawUrl || '').trim();
+    if (!url) { setStatus('Please enter a URL first.', 'err'); return; }
+
+    setStatus('Loading ' + url + ' …');
+    try {
+      const res = await fetch(url, { credentials: 'omit' });
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.statusText);
+      const buf = await res.arrayBuffer();
+
+      loadArrayBuffer(buf, url);
+      el.url.value = url;
+
+      // Keep the URL in the hash so a reload restores the same workbook
+      try { history.replaceState(null, '', '#url=' + encodeURIComponent(url)); } catch (e) { /* ignore */ }
+    } catch (err) {
+      setStatus('Failed to load “' + url + '”: ' + err.message +
+        ' — the server must send CORS headers (Access-Control-Allow-Origin).', 'err');
+    }
+  }
+
+  /* ============================================================
+     Initial URL from ?query or #hash
+     ============================================================ */
+  function urlFromLocation() {
+    const KEYS = ['file', 'url', 'src', 'xlsx'];
+
+    const qs = new URLSearchParams(location.search);
+    for (const k of KEYS) {
+      const v = qs.get(k);
+      if (v) return v;
+    }
+
+    const h = location.hash.replace(/^#/, '');
+    if (!h) return null;
+
+    // Raw URL in the hash: #https://example.com/book.xlsx  (or relative paths)
+    if (/^(https?:\/\/|\/\/|\/|\.\.?\/)/i.test(h)) return h;
+
+    // Key/value form: #url=... , #file=...
+    const hp = new URLSearchParams(h);
+    for (const k of KEYS) {
+      const v = hp.get(k);
+      if (v) return v;
+    }
+
+    // Percent-encoded bare URL
+    try { return decodeURIComponent(h); } catch (e) { return h; }
+  }
+
+  /* ============================================================
+     Wiring
+     ============================================================ */
+  function wireUI() {
+    el.theme.addEventListener('change', () => applyTheme(el.theme.value));
+
+    el.load.addEventListener('click', () => loadFromUrl(el.url.value));
+
+    el.url.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        loadFromUrl(el.url.value);
+      }
+    });
+
+    el.file.addEventListener('change', () => {
+      const f = el.file.files && el.file.files[0];
+      el.file.value = '';           // allow re-picking the same file
+      if (f) loadFile(f);
+    });
+
+    // Show / hide the file bar again
+    el.openBtn.addEventListener('click', () => {
+      document.body.classList.toggle('show-topbar');
+      syncOpenBtn();
+      if (document.body.classList.contains('show-topbar')) el.url.focus();
+    });
+
+    // Summarize
+    el.summarizeBtn.addEventListener('click', openSummarizeModal);
+    el.modalClose.addEventListener('click', closeModal);
+    el.summarizeCol.addEventListener('change', runSummarize);
+
+    el.modal.addEventListener('click', (e) => {
+      if (e.target === el.modal) closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !el.modal.classList.contains('hidden')) closeModal();
+    });
+
+    // Sheet tabs (delegated)
+    el.tabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab');
+      if (!btn) return;
+      const i = Number(btn.dataset.i);
+      if (i === active) return;
+      active = i;
+      render();
+      el.tableWrap.scrollTop = 0;
+      el.tableWrap.scrollLeft = 0;
+    });
+
+    // Column header sorting (delegated) — includes the # index column
+    el.tableWrap.addEventListener('click', (e) => {
+      const th = e.target.closest('th[data-col]');
+      if (!th || !sheets.length) return;
+
+      const s = sheets[active];
+      const col = Number(th.dataset.col);
+
+      if (s.sortCol === col) {
+        s.sortDir = -s.sortDir;     // toggle asc / desc
+      } else {
+        s.sortCol = col;
+        s.sortDir = 1;              // first click = ascending
+      }
+      renderTable();
+      el.tableWrap.scrollTop = 0;
+    });
+
+    // Drag & drop
+    let dragDepth = 0;
+    const isFileDrag = (e) =>
+      e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') !== -1;
+
+    window.addEventListener('dragenter', (e) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      dragDepth++;
+      document.body.classList.add('dragging');
+    });
+
+    window.addEventListener('dragover', (e) => {
+      if (isFileDrag(e)) e.preventDefault();
+    });
+
+    window.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) document.body.classList.remove('dragging');
+    });
+
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      document.body.classList.remove('dragging');
+
+      const dt = e.dataTransfer;
+      if (!dt) return;
+
+      if (dt.files && dt.files[0]) {
+        loadFile(dt.files[0]);
+        return;
+      }
+      const txt = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').trim();
+      if (txt && /^https?:\/\//i.test(txt)) loadFromUrl(txt.split(/\r?\n/)[0]);
+    });
+  }
+
+  /* ============================================================
+     Boot
+     ============================================================ */
+  async function init() {
+    initTheme();
+    wireUI();
+    syncOpenBtn();
+    render();
+
+    setStatus('Loading spreadsheet engine…');
+    try {
+      await ensureXLSX();
+    } catch (err) {
+      setStatus(err.message, 'err');
+      return;
+    }
+
+    const initial = urlFromLocation();
+    if (initial) {
+      el.url.value = initial;
+      await loadFromUrl(initial);
+    } else {
+      setStatus('Ready — choose a file, paste a URL, or drop a spreadsheet anywhere.');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
