@@ -7,6 +7,7 @@
     <title>Color Palette Manager</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
 
     <!-- Any additional script imports here -->
 
@@ -122,6 +123,7 @@
             display: flex;
             gap: 10px;
             align-items: left;
+            position: relative;
         }
         
         .color-preview {
@@ -141,6 +143,7 @@
         
         .buttons {
             display: flex;
+            flex-wrap: wrap;
             gap: 10px;
             margin-top: 25px;
         }
@@ -163,6 +166,17 @@
         .btn-primary:hover {
             background-color: var(--dark-primary);
             color: white;
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--light-primary);
+            color: var(--primary);
         }
                 
         .btn-danger {
@@ -241,6 +255,14 @@
         
         .showcase {
             margin-top: 30px;
+        }
+
+        .showcase-subheading {
+            color: #5b7a8c;
+            font-style: italic;
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #eee;
         }
         
         .category-section {
@@ -420,7 +442,146 @@
         .file-input {
             display: none;
         }
-        
+
+        /* ---------- "Other" dropdown ---------- */
+        .dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .dropdown-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            min-width: 150px;
+            padding: 6px;
+            background-color: white;
+            border: 1px solid var(--primary);
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+            z-index: 200;
+        }
+
+        .dropdown.open .dropdown-menu {
+            display: block;
+        }
+
+        .dropdown-menu button {
+            display: block;
+            width: 100%;
+            padding: 9px 14px;
+            text-align: left;
+            background: none;
+            color: var(--primary);
+            font-size: 15px;
+            border-radius: 6px;
+        }
+
+        .dropdown-menu button:hover {
+            background-color: var(--light-primary);
+            color: var(--primary);
+        }
+
+        /* Breathing room at the bottom of the page for the dropdown */
+        .bottom-spacer {
+            height: 100px;
+        }
+
+        /* ---------- CSS modal ---------- */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 1200;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal {
+            background-color: white;
+            border-radius: 12px;
+            width: min(600px, 100%);
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .modal-header h2 {
+            margin-bottom: 0;
+            border-bottom: none;
+        }
+
+        .modal-close {
+            background: none;
+            color: var(--primary);
+            font-size: 1.6rem;
+            line-height: 1;
+            padding: 0 8px;
+        }
+
+        .modal-close:hover {
+            background: none;
+            color: var(--dark-primary);
+        }
+
+        .modal-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 20px 0;
+        }
+
+        .modal-controls label {
+            margin-bottom: 0;
+        }
+
+        .modal-controls select {
+            width: auto;
+            padding: 8px 12px;
+        }
+
+        .css-code {
+            flex: 1;
+            min-height: 220px;
+            max-height: 55vh;
+            margin: 15px 20px;
+            padding: 20px;
+            background-color: black;
+            border-radius: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            white-space: pre;
+            overflow: auto;
+            color: #ffffff;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 0 20px 20px;
+        }
+
         footer {
             text-align: center;
             margin-top: 40px;
@@ -506,8 +667,10 @@
                     </div>
 
                     <div class="buttons">
-                        <button id="import-excel-btn" class="btn-primary">Import from Excel</button>
+                        <button id="import-excel-btn" class="btn-primary">Import XLSX</button>
+                        <button id="import-json-btn" class="btn-primary">Import JSON</button>
                         <input type="file" id="excel-file-input" class="file-input" accept=".xlsx,.csv">
+                        <input type="file" id="json-file-input" class="file-input" accept=".json,application/json">
                     </div>
 
                 </div>
@@ -544,14 +707,26 @@
                 
                     <div class="buttons">
                         <button id="export-excel-btn" class="btn-primary">XLSX</button>
-                        <button id="save-showcase-btn" class="btn-primary">HTML</button>
+                        <div class="dropdown" id="other-dropdown">
+                            <button id="other-dropdown-btn" class="btn-secondary" type="button">More &#9662;</button>
+                            <div class="dropdown-menu">
+                                <button type="button" data-export="html">HTML</button>
+                                <button type="button" data-export="css">CSS</button>
+                                <button type="button" data-export="docx">DOCX</button>
+                                <button type="button" data-export="json">JSON</button>
+                                <button type="button" data-export="svg">SVG</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
             
             <div class="right-panel">
                 <div class="showcase-panel">
-                    <h2>Color Showcase</h2>
+                    <div class="showcase-header">
+                        <h2 id="showcase-heading">Color Showcase</h2>
+                        <p id="showcase-subheading" class="showcase-subheading" style="display:none;"></p>
+                    </div>
                     
                     <div id="showcase-container">
                         <div class="empty-message">Colors will appear here when added. Grouped by category.</div>
@@ -563,11 +738,38 @@
         <footer>
             <p>Designed Sensibly - Color Palette Manager &copy; 2026</p>
         </footer>
+        <div class="bottom-spacer" aria-hidden="true"></div>
     </div>
 
     <div class="loading-overlay" id="loadingOverlay">
         <div class="spinner"></div>
         <p>Generating Excel file...</p>
+    </div>
+
+    <!-- CSS export modal -->
+    <div class="modal-overlay" id="css-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>CSS Export</h2>
+                <button type="button" class="modal-close" id="css-modal-close-x" title="Close">&times;</button>
+            </div>
+            <div class="modal-controls">
+                <label for="css-format-select">Color format</label>
+                <select id="css-format-select">
+                    <option value="hex">HEX</option>
+                    <option value="rgb">RGB</option>
+                    <option value="hsl">HSL</option>
+                    <option value="hwb">HWB</option>
+                    <option value="hsb">HSB</option>
+                </select>
+            </div>
+            <pre class="css-code" id="css-code"></pre>
+            <div class="modal-actions">
+                <button type="button" id="css-copy-btn" class="btn-primary">Copy</button>
+                <button type="button" id="css-download-btn" class="btn-primary">Download</button>
+                <button type="button" id="css-close-btn" class="btn-danger">Close</button>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -587,17 +789,31 @@
         const cancelEditBtn = document.getElementById('cancel-edit-btn');
         const colorListContainer = document.getElementById('color-list-container');
         const showcaseContainer = document.getElementById('showcase-container');
+        const showcaseHeading = document.getElementById('showcase-heading');
+        const showcaseSubheading = document.getElementById('showcase-subheading');
         const sortByCategoryBtn = document.getElementById('sort-by-category-btn');
         const clearAllBtn = document.getElementById('clear-all-btn');
         const exportExcelBtn = document.getElementById('export-excel-btn');
         const importExcelBtn = document.getElementById('import-excel-btn');
         const excelFileInput = document.getElementById('excel-file-input');
-        const saveShowcaseBtn = document.getElementById('save-showcase-btn');
+        const importJsonBtn = document.getElementById('import-json-btn');
+        const jsonFileInput = document.getElementById('json-file-input');
         const showcaseTitleInput = document.getElementById('showcase-title');
         const showcaseDescriptionInput = document.getElementById('showcase-subtitle');
         const includeDateCheckbox = document.getElementById('include-date-checkbox');
         const loadingOverlay = document.getElementById('loadingOverlay');
         const loadingOverlayText = loadingOverlay.querySelector('p');
+
+        // "Other" dropdown + CSS modal elements
+        const otherDropdown = document.getElementById('other-dropdown');
+        const otherDropdownBtn = document.getElementById('other-dropdown-btn');
+        const cssModal = document.getElementById('css-modal');
+        const cssFormatSelect = document.getElementById('css-format-select');
+        const cssCodeEl = document.getElementById('css-code');
+        const cssCopyBtn = document.getElementById('css-copy-btn');
+        const cssDownloadBtn = document.getElementById('css-download-btn');
+        const cssCloseBtn = document.getElementById('css-close-btn');
+        const cssModalCloseX = document.getElementById('css-modal-close-x');
 
         function checkForDuplicate(name, excludeIndex = -1) {
             // Check if a color with the same name already exists (case-insensitive)
@@ -852,7 +1068,7 @@
                 colorPreview.style.backgroundColor = '#f0f0f0';
             }
         }
-        
+
         function addColor() {
             const name = colorNameInput.value.trim();
             const category = colorCategoryInput.value.trim() || 'Uncategorized';
@@ -1997,6 +2213,8 @@
                             }
                         }
 
+                        updateShowcaseHeader();
+
                         resolve();
                     } catch (error) {
                         reject(error);
@@ -2238,7 +2456,589 @@
         }
 
         // ============================================================
+        // Additional export formats: CSS (modal), DOCX, JSON, SVG
+        // ============================================================
+
+        function rgbToHwbString(rgb) {
+            const h = rgbToHsl(rgb.r, rgb.g, rgb.b).h;
+            const w = Math.round((Math.min(rgb.r, rgb.g, rgb.b) / 255) * 1000) / 10;
+            const b = Math.round((1 - Math.max(rgb.r, rgb.g, rgb.b) / 255) * 1000) / 10;
+            return `hwb(${h}, ${w}%, ${b}%)`;
+        }
+
+        function getColorValueInFormat(color, format) {
+            switch (format) {
+                case 'rgb': return color.rgb;
+                case 'hsl': return color.hsl;
+                case 'hsb': return color.hsb;
+                case 'hwb': return rgbToHwbString(color.rgbRaw);
+                case 'hex':
+                default: return color.hex;
+            }
+        }
+
+        function buildFileName(extension) {
+            let name = (showcaseTitleInput.value.trim() || 'Color Palette')
+                .replace(/[<>:"/\\|?*]/g, '-')
+                .replace(/\s+/g, '-')
+                .replace(/-+/g, '-')
+                .replace(/^-|-$/g, '');
+
+            if (!name) name = 'Color-Palette';
+
+            if (includeDateCheckbox.checked) {
+                name += '-' + new Date().toISOString().split('T')[0];
+            }
+
+            return name + '.' + extension;
+        }
+
+        function cssVarName(name, usedNames) {
+            let base = '--' + String(name || 'color')
+                .toLowerCase()
+                .trim()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '');
+
+            if (base === '--') base = '--color';
+            if (/^--\d/.test(base)) base = '--color-' + base.substring(2);
+
+            let candidate = base;
+            let counter = 2;
+            while (usedNames.has(candidate)) {
+                candidate = base + '-' + counter;
+                counter++;
+            }
+            usedNames.add(candidate);
+            return candidate;
+        }
+
+        function generateCssCode(format) {
+            const usedNames = new Set();
+            const groups = new Map();
+
+            colors.forEach(color => {
+                if (!groups.has(color.category)) groups.set(color.category, []);
+                groups.get(color.category).push(color);
+            });
+
+            let css = ':root {\n';
+
+            groups.forEach((groupColors) => {
+                groupColors.forEach(color => {
+                    const varName = cssVarName(color.name, usedNames);
+                    css += `  ${varName}: ${getColorValueInFormat(color, format)};\n`;
+                });
+            });
+
+            css += '}\n';
+            return css;
+        }
+
+        function updateCssPreview() {
+            cssCodeEl.textContent = generateCssCode(cssFormatSelect.value);
+        }
+
+        function openCssModal() {
+            if (colors.length === 0) {
+                alert('No colors to export.');
+                return;
+            }
+            updateCssPreview();
+            cssModal.classList.add('open');
+        }
+
+        function closeCssModal() {
+            cssModal.classList.remove('open');
+        }
+
+        async function copyCssToClipboard() {
+            const text = cssCodeEl.textContent;
+            const originalLabel = cssCopyBtn.textContent;
+
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (err) {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+            }
+
+            cssCopyBtn.textContent = 'Copied!';
+            setTimeout(() => { cssCopyBtn.textContent = originalLabel; }, 1200);
+        }
+
+        function downloadCss() {
+            const blob = new Blob([cssCodeEl.textContent], { type: 'text/css' });
+            saveAs(blob, buildFileName('css'));
+        }
+
+        // JSON export: includes showcase title, subtitle, date, and colors.
+        // The same structure is accepted by the JSON importer.
+        function exportToJson() {
+            if (colors.length === 0) {
+                alert('No colors to export.');
+                return;
+            }
+
+            const data = {
+                title: showcaseTitleInput.value.trim() || 'Color Palette',
+                subtitle: showcaseDescriptionInput.value.trim() || '',
+                date: new Date().toISOString(),
+                colors: {}
+            };
+
+            colors.forEach(color => {
+                data.colors[color.name] = {
+                    name: color.name,
+                    category: color.category,
+                    hex: color.hex,
+                    rgb: [color.rgbRaw.r, color.rgbRaw.g, color.rgbRaw.b],
+                    hsl: color.hsl,
+                    hsb: color.hsb,
+                    hwb: rgbToHwbString(color.rgbRaw)
+                };
+            });
+
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            saveAs(blob, buildFileName('json'));
+        }
+
+        function exportToSvg() {
+            if (colors.length === 0) {
+                alert('No colors to export.');
+                return;
+            }
+
+            const size = 200;
+            const cx = size / 2;
+            const cy = size / 2;
+            const radius = size / 2 - 5;
+            const count = colors.length;
+
+            // Turn a color name into a valid, unique XML id.
+            // e.g. "Primary Blue" -> "color-primary-blue"
+            const usedIds = new Set();
+            const makeId = (name, index) => {
+                let base = 'color-' + String(name || 'unnamed')
+                    .toLowerCase()
+                    .trim()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '');
+                if (!base || base === 'color-') base = 'color-' + (index + 1);
+                if (/^[0-9]/.test(base)) base = 'c-' + base; // ids shouldn't start with a digit after our prefix, but be safe
+
+                let candidate = base;
+                let n = 2;
+                while (usedIds.has(candidate)) {
+                    candidate = base + '-' + n;
+                    n++;
+                }
+                usedIds.add(candidate);
+                return candidate;
+            };
+
+            // Escape text for use inside <title> / attribute values
+            const esc = (str) => String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
+            const title = showcaseTitleInput.value.trim() || 'Color Palette';
+            const groupId = makeId(title === 'Color Palette' ? 'palette' : title, -1);
+
+            let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">\n`;
+            svg += `  <g id="${groupId}" data-name="${esc(title)}">\n`;
+            svg += `    <title>${esc(title)}</title>\n`;
+
+            if (count === 1) {
+                const id = makeId(colors[0].name, 0);
+                svg += `    <circle id="${id}" data-name="${esc(colors[0].name)}" cx="${cx}" cy="${cy}" r="${radius}" fill="${colors[0].hex}">\n`;
+                svg += `      <title>${esc(colors[0].name)}</title>\n`;
+                svg += `    </circle>\n`;
+            } else {
+                const step = 360 / count;
+                const point = (angleDeg) => {
+                    const rad = (angleDeg - 90) * Math.PI / 180;
+                    return {
+                        x: (cx + radius * Math.cos(rad)).toFixed(3),
+                        y: (cy + radius * Math.sin(rad)).toFixed(3)
+                    };
+                };
+
+                for (let i = 0; i < count; i++) {
+                    const start = point(i * step);
+                    const end = point((i + 1) * step);
+                    const largeArc = step > 180 ? 1 : 0;
+                    const color = colors[i];
+                    const id = makeId(color.name, i);
+                    const name = esc(color.name);
+
+                    svg += `    <path id="${id}" data-name="${name}" fill="${color.hex}" d="M ${cx} ${cy} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y} Z">\n`;
+                    svg += `      <title>${name}</title>\n`;
+                    svg += `    </path>\n`;
+                }
+            }
+
+            svg += `  </g>\n`;
+            svg += `</svg>`;
+
+            const blob = new Blob([svg], { type: 'image/svg+xml' });
+            saveAs(blob, buildFileName('svg'));
+        }
+
+        // Stylized, double-spaced DOCX export — title page, then one page per color.
+        async function exportToDocx() {
+            if (colors.length === 0) {
+                alert('No colors to export.');
+                return;
+            }
+
+            if (typeof docx === 'undefined') {
+                alert('The DOCX library could not be loaded. Please check your internet connection and try again.');
+                return;
+            }
+
+            const previousOverlayText = loadingOverlayText.textContent;
+            loadingOverlayText.textContent = 'Generating DOCX file...';
+            loadingOverlay.style.display = 'flex';
+
+            try {
+                const {
+                    Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+                    WidthType, HeadingLevel, PageBreak, AlignmentType
+                } = docx;
+
+                const DOUBLE_LINE = 480; // twips: 240 ≈ single spacing
+
+                // OOXML border sizes are in eighths of a point.
+                // 2px at 96 DPI ≈ 1.5pt ≈ 12 eighths. Use 16 for a true 2pt border.
+                const SWATCH_BORDER_SIZE = 16;
+                const swatchBorder = {
+                    style: 'single',
+                    size: SWATCH_BORDER_SIZE,
+                    color: '000000'
+                };
+
+                const cellMargins = { top: 140, bottom: 140, left: 180, right: 180 };
+                const thinBorder = { style: 'single', size: 4, color: 'D0D0D0' };
+                const tableBorders = {
+                    top: thinBorder,
+                    bottom: thinBorder,
+                    left: thinBorder,
+                    right: thinBorder,
+                    insideHorizontal: thinBorder,
+                    insideVertical: thinBorder
+                };
+
+                const title = showcaseTitleInput.value.trim() || 'Color Palette';
+                const subtitle = showcaseDescriptionInput.value.trim() || '';
+
+                const children = [];
+
+                // ===== Title page =====
+                children.push(new Paragraph({
+                    spacing: { line: DOUBLE_LINE, before: 2400, after: 200 },
+                    alignment: AlignmentType.CENTER,
+                    children: [new TextRun({
+                        text: title,
+                        size: 72,
+                        bold: true,
+                        color: '1F2D3D'
+                    })]
+                }));
+
+                if (subtitle) {
+                    children.push(new Paragraph({
+                        spacing: { line: DOUBLE_LINE, after: 200 },
+                        alignment: AlignmentType.CENTER,
+                        children: [new TextRun({
+                            text: subtitle,
+                            size: 28,
+                            italics: true,
+                            color: '5B7A8C'
+                        })]
+                    }));
+                }
+
+                children.push(new Paragraph({
+                    spacing: { line: DOUBLE_LINE, before: 400 },
+                    alignment: AlignmentType.CENTER,
+                    children: [new TextRun({
+                        text: new Date().toLocaleDateString(),
+                        size: 22,
+                        color: '8A8A8A'
+                    })]
+                }));
+
+                children.push(new Paragraph({ children: [new PageBreak()] }));
+
+                // ===== One page per color =====
+                colors.forEach((color, index) => {
+                    const hexFill = color.hex.replace('#', '');
+
+                    if (index > 0) {
+                        children.push(new Paragraph({ children: [new PageBreak()] }));
+                    }
+
+                    // Category (small, letter-spaced, grey)
+                    children.push(new Paragraph({
+                        heading: HeadingLevel.HEADING_2,
+                        spacing: { line: DOUBLE_LINE, after: 100 },
+                        children: [new TextRun({
+                            text: String(color.category).toUpperCase(),
+                            color: '8A8A8A',
+                            size: 22,
+                            characterSpacing: 40
+                        })]
+                    }));
+
+                    // Name (large heading)
+                    children.push(new Paragraph({
+                        heading: HeadingLevel.HEADING_1,
+                        spacing: { line: DOUBLE_LINE, after: 260 },
+                        children: [new TextRun({
+                            text: color.name,
+                            size: 52,
+                            bold: true,
+                            color: '1F2D3D'
+                        })]
+                    }));
+
+                    // Color sample block with a 2px black border on all four sides.
+                    // insideHorizontal / insideVertical are set to size 0 / none so
+                    // only the outer edges receive the visible border.
+                    children.push(new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        borders: {
+                            top: swatchBorder,
+                            bottom: swatchBorder,
+                            left: swatchBorder,
+                            right: swatchBorder,
+                            insideHorizontal: { style: 'none', size: 0, color: '000000' },
+                            insideVertical: { style: 'none', size: 0, color: '000000' }
+                        },
+                        rows: [
+                            new TableRow({
+                                height: { value: 1600, rule: 'atLeast' },
+                                children: [
+                                    new TableCell({
+                                        shading: { type: 'clear', color: 'auto', fill: hexFill },
+                                        children: [new Paragraph({ children: [new TextRun({ text: '' })] })]
+                                    })
+                                ]
+                            })
+                        ]
+                    }));
+
+                    children.push(new Paragraph({ spacing: { line: DOUBLE_LINE }, children: [] }));
+
+                    // Values table
+                    const valueRows = [
+                        ['HEX', color.hex],
+                        ['RGB', color.rgb],
+                        ['HSL', color.hsl],
+                        ['HSB', color.hsb],
+                        ['HWB', rgbToHwbString(color.rgbRaw)]
+                    ];
+
+                    children.push(new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        borders: tableBorders,
+                        rows: valueRows.map(pair => new TableRow({
+                            children: [
+                                new TableCell({
+                                    width: { size: 22, type: WidthType.PERCENTAGE },
+                                    shading: { type: 'clear', color: 'auto', fill: 'F2F4F7' },
+                                    margins: cellMargins,
+                                    children: [new Paragraph({
+                                        children: [new TextRun({ text: pair[0], bold: true, color: '1F2D3D' })]
+                                    })]
+                                }),
+                                new TableCell({
+                                    width: { size: 78, type: WidthType.PERCENTAGE },
+                                    margins: cellMargins,
+                                    children: [new Paragraph({
+                                        children: [new TextRun({ text: pair[1], font: 'Consolas' })]
+                                    })]
+                                })
+                            ]
+                        }))
+                    }));
+                });
+
+                const doc = new Document({
+                    creator: 'Color Palette Manager',
+                    title: title,
+                    styles: {
+                        default: {
+                            document: {
+                                run: { font: 'Calibri', size: 24, color: '333333' },
+                                paragraph: { spacing: { line: DOUBLE_LINE } }
+                            }
+                        }
+                    },
+                    sections: [{
+                        properties: {
+                            page: {
+                                margin: { top: 1000, bottom: 1000, left: 1100, right: 1100 }
+                            }
+                        },
+                        children
+                    }]
+                });
+
+                const blob = await Packer.toBlob(doc);
+                saveAs(blob, buildFileName('docx'));
+            } catch (error) {
+                console.error('Error generating DOCX file:', error);
+                alert('Error generating DOCX file. Please try again.');
+            } finally {
+                loadingOverlay.style.display = 'none';
+                loadingOverlayText.textContent = previousOverlayText;
+            }
+        }
+        // ============================================================
+        // JSON import (same structure as the JSON export)
+        // ============================================================
+
+        function importFromJSONText(text) {
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (err) {
+                throw new Error('The file is not valid JSON.');
+            }
+
+            let title = '';
+            let subtitle = '';
+            let colorsObj;
+
+            if (data && typeof data === 'object' && !Array.isArray(data) &&
+                data.colors && typeof data.colors === 'object' && !Array.isArray(data.colors)) {
+                // New wrapped format (same as export)
+                title = typeof data.title === 'string' ? data.title : '';
+                subtitle = typeof data.subtitle === 'string' ? data.subtitle : '';
+                colorsObj = data.colors;
+            } else if (data && typeof data === 'object' && !Array.isArray(data)) {
+                // Legacy flat format; still tolerate title/subtitle keys
+                title = typeof data.title === 'string' ? data.title : '';
+                subtitle = typeof data.subtitle === 'string' ? data.subtitle : '';
+                colorsObj = data;
+            } else {
+                throw new Error('Unexpected JSON structure.');
+            }
+
+            const importedColors = [];
+            let offset = 0;
+
+            Object.keys(colorsObj).forEach(key => {
+                const entry = colorsObj[key];
+                if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+
+                let rgb = null;
+
+                if (Array.isArray(entry.rgb) && entry.rgb.length >= 3) {
+                    const r = Math.round(Number(entry.rgb[0]));
+                    const g = Math.round(Number(entry.rgb[1]));
+                    const b = Math.round(Number(entry.rgb[2]));
+                    if ([r, g, b].every(v => Number.isFinite(v) && v >= 0 && v <= 255)) {
+                        rgb = { r, g, b };
+                    }
+                }
+
+                if (!rgb && typeof entry.rgb === 'string') {
+                    rgb = parseColorValue(entry.rgb, 'rgb');
+                }
+                if (!rgb && typeof entry.hex === 'string') {
+                    rgb = parseColorValue(entry.hex, 'hex');
+                }
+                if (!rgb && typeof entry.hsl === 'string') {
+                    rgb = parseColorValue(entry.hsl, 'hsl');
+                }
+
+                if (!rgb) return;
+
+                const name = (typeof entry.name === 'string' && entry.name.trim()) ? entry.name.trim() : key;
+                const category = (typeof entry.category === 'string' && entry.category.trim())
+                    ? entry.category.trim()
+                    : 'Uncategorized';
+
+                const allValues = computeAllValues(rgb);
+
+                importedColors.push({
+                    id: Date.now() + offset++,
+                    name,
+                    category,
+                    originalValue: allValues.hex,
+                    originalType: 'hex',
+                    ...allValues
+                });
+            });
+
+            if (importedColors.length > 0) {
+                colors.push(...importedColors);
+                saveToLocalStorage();
+                renderColorList();
+                renderShowcase();
+            } else {
+                alert('No valid colors found in the JSON file.');
+            }
+
+            if (title) showcaseTitleInput.value = title;
+            if (subtitle) showcaseDescriptionInput.value = subtitle;
+            updateShowcaseHeader();
+
+            return importedColors.length;
+        }
+
+        async function importFromJsonFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const previousOverlayText = loadingOverlayText.textContent;
+            loadingOverlayText.textContent = 'Importing JSON...';
+            loadingOverlay.style.display = 'flex';
+
+            try {
+                const text = await file.text();
+                importFromJSONText(text);
+            } catch (error) {
+                console.error('Error importing JSON file:', error);
+                alert('Error importing JSON file. Please make sure it matches the exported format.');
+            } finally {
+                loadingOverlay.style.display = 'none';
+                loadingOverlayText.textContent = previousOverlayText;
+                jsonFileInput.value = '';
+            }
+        }
+
+        // ============================================================
+        // Showcase header (title / subtitle replace the static label)
+        // ============================================================
+
+        function updateShowcaseHeader() {
+            const title = showcaseTitleInput.value.trim();
+            const subtitle = showcaseDescriptionInput.value.trim();
+
+            showcaseHeading.textContent = title || 'Color Showcase';
+
+            if (subtitle) {
+                showcaseSubheading.textContent = subtitle;
+                showcaseSubheading.style.display = 'block';
+            } else {
+                showcaseSubheading.textContent = '';
+                showcaseSubheading.style.display = 'none';
+            }
+        }
+
+        // ============================================================
         // URL-driven palette loading (#palette=... or ?palette=...)
+        // Accepts both XLSX (ZIP magic bytes) and JSON payloads.
         // ============================================================
         const PALETTE_PARAM = 'palette';
         let lastLoadedUrl = null;
@@ -2324,8 +3124,17 @@
                     cancelEdit();
                 }
 
-                // Same code path as the file picker — "exactly as a file import"
-                await importFromXLSX(blob);
+                // Detect XLSX by ZIP magic bytes ("PK"); otherwise treat as JSON
+                const headBytes = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+                const isZip = headBytes.length >= 2 && headBytes[0] === 0x50 && headBytes[1] === 0x4B;
+
+                if (isZip) {
+                    // Same code path as the file picker — "exactly as a file import"
+                    await importFromXLSX(blob);
+                } else {
+                    const text = await blob.text();
+                    importFromJSONText(text);
+                }
             } catch (err) {
                 console.error('Failed to load palette from URL:', err);
                 lastLoadedUrl = null; // allow retry
@@ -2365,8 +3174,55 @@
         exportExcelBtn.addEventListener('click', exportToExcel);
         importExcelBtn.addEventListener('click', () => excelFileInput.click());
         excelFileInput.addEventListener('change', importFromExcel);
-        
-        saveShowcaseBtn.addEventListener('click', saveShowcaseAsHtml);
+
+        importJsonBtn.addEventListener('click', () => jsonFileInput.click());
+        jsonFileInput.addEventListener('change', importFromJsonFile);
+
+        // Live updates for the showcase heading/subtitle
+        showcaseTitleInput.addEventListener('input', updateShowcaseHeader);
+        showcaseDescriptionInput.addEventListener('input', updateShowcaseHeader);
+
+        // "Other" dropdown behaviour
+        otherDropdownBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            otherDropdown.classList.toggle('open');
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!otherDropdown.contains(e.target)) {
+                otherDropdown.classList.remove('open');
+            }
+        });
+
+        otherDropdown.querySelectorAll('[data-export]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                otherDropdown.classList.remove('open');
+                const type = this.getAttribute('data-export');
+
+                switch (type) {
+                    case 'html': saveShowcaseAsHtml(); break;
+                    case 'css': openCssModal(); break;
+                    case 'docx': exportToDocx(); break;
+                    case 'json': exportToJson(); break;
+                    case 'svg': exportToSvg(); break;
+                }
+            });
+        });
+
+        // CSS modal behaviour
+        cssFormatSelect.addEventListener('change', updateCssPreview);
+        cssCopyBtn.addEventListener('click', copyCssToClipboard);
+        cssDownloadBtn.addEventListener('click', downloadCss);
+        cssCloseBtn.addEventListener('click', closeCssModal);
+        cssModalCloseX.addEventListener('click', closeCssModal);
+        cssModal.addEventListener('click', function(e) {
+            if (e.target === cssModal) closeCssModal();
+        });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && cssModal.classList.contains('open')) {
+                closeCssModal();
+            }
+        });
 
         // React to hash / history changes so pasting a new #palette=... works
         window.addEventListener('hashchange', handlePaletteParam);
@@ -2377,9 +3233,7 @@
             renderColorList();
             renderShowcase();
             updateColorPreview();
-            
-            // Set default showcase title
-            showcaseTitleInput.value = 'Color Palette';
+            updateShowcaseHeader();
 
             // NEW: load palette from ?palette=... or #palette=... if present
             handlePaletteParam();
