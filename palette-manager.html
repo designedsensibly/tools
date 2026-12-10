@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Color Palette Manager</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
@@ -2691,7 +2692,9 @@
             saveAs(blob, buildFileName('svg'));
         }
 
-        // Stylized, double-spaced DOCX export — title page, then one page per color.
+        // Exports two DOCX variants bundled in a ZIP:
+        //   1. Letter (8.5 x 11), one color per page
+        //   2. Statement (5.5 x 8.5), one color per page
         async function exportToDocx() {
             if (colors.length === 0) {
                 alert('No colors to export.');
@@ -2702,9 +2705,13 @@
                 alert('The DOCX library could not be loaded. Please check your internet connection and try again.');
                 return;
             }
+            if (typeof JSZip === 'undefined') {
+                alert('The ZIP library could not be loaded. Please check your internet connection and try again.');
+                return;
+            }
 
             const previousOverlayText = loadingOverlayText.textContent;
-            loadingOverlayText.textContent = 'Generating DOCX file...';
+            loadingOverlayText.textContent = 'Generating DOCX files...';
             loadingOverlay.style.display = 'flex';
 
             try {
@@ -2713,195 +2720,213 @@
                     WidthType, HeadingLevel, PageBreak, AlignmentType
                 } = docx;
 
-                const DOUBLE_LINE = 480; // twips: 240 ≈ single spacing
+                const title = showcaseTitleInput.value.trim() || 'Color Palette';
+                const subtitle = showcaseDescriptionInput.value.trim() || '';
 
                 // OOXML border sizes are in eighths of a point.
                 // 2px at 96 DPI ≈ 1.5pt ≈ 12 eighths. Use 16 for a true 2pt border.
                 const SWATCH_BORDER_SIZE = 16;
-                const swatchBorder = {
-                    style: 'single',
-                    size: SWATCH_BORDER_SIZE,
-                    color: '000000'
-                };
+                const swatchBorder = { style: 'single', size: SWATCH_BORDER_SIZE, color: '000000' };
 
-                const cellMargins = { top: 140, bottom: 140, left: 180, right: 180 };
                 const thinBorder = { style: 'single', size: 4, color: 'D0D0D0' };
                 const tableBorders = {
-                    top: thinBorder,
-                    bottom: thinBorder,
-                    left: thinBorder,
-                    right: thinBorder,
-                    insideHorizontal: thinBorder,
-                    insideVertical: thinBorder
+                    top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder,
+                    insideHorizontal: thinBorder, insideVertical: thinBorder
                 };
 
-                const title = showcaseTitleInput.value.trim() || 'Color Palette';
-                const subtitle = showcaseDescriptionInput.value.trim() || '';
+                // Page dimensions in twips (1 inch = 1440 twips)
+                const PAGE = {
+                    letter:    { width: 12240, height: 15840 },
+                    statement: { width: 7920,  height: 12240 }
+                };
 
-                const children = [];
+                // Builds one DOCX variant: title page, then one page per color.
+                function buildDocxDocument({ pageSize, margins }) {
+                    const lineSpacing = 480;      // double spacing
+                    const swatchHeight = 1600;    // twips (~1.1")
+                    const titleSize = 52;
+                    const categorySize = 22;
+                    const bodySize = 24;
 
-                // ===== Title page =====
-                children.push(new Paragraph({
-                    spacing: { line: DOUBLE_LINE, before: 2400, after: 200 },
-                    alignment: AlignmentType.CENTER,
-                    children: [new TextRun({
-                        text: title,
-                        size: 72,
-                        bold: true,
-                        color: '1F2D3D'
-                    })]
-                }));
+                    const cellMargins = { top: 140, bottom: 140, left: 180, right: 180 };
+                    const children = [];
 
-                if (subtitle) {
+                    // ===== Title page =====
                     children.push(new Paragraph({
-                        spacing: { line: DOUBLE_LINE, after: 200 },
+                        spacing: { line: lineSpacing, before: 2400, after: 200 },
                         alignment: AlignmentType.CENTER,
                         children: [new TextRun({
-                            text: subtitle,
-                            size: 28,
-                            italics: true,
-                            color: '5B7A8C'
+                            text: title, size: 72, bold: true, color: '1F2D3D'
                         })]
                     }));
-                }
 
-                children.push(new Paragraph({
-                    spacing: { line: DOUBLE_LINE, before: 400 },
-                    alignment: AlignmentType.CENTER,
-                    children: [new TextRun({
-                        text: new Date().toLocaleDateString(),
-                        size: 22,
-                        color: '8A8A8A'
-                    })]
-                }));
-
-                children.push(new Paragraph({ children: [new PageBreak()] }));
-
-                // ===== One page per color =====
-                colors.forEach((color, index) => {
-                    const hexFill = color.hex.replace('#', '');
-
-                    if (index > 0) {
-                        children.push(new Paragraph({ children: [new PageBreak()] }));
+                    if (subtitle) {
+                        children.push(new Paragraph({
+                            spacing: { line: lineSpacing, after: 200 },
+                            alignment: AlignmentType.CENTER,
+                            children: [new TextRun({
+                                text: subtitle, size: 28, italics: true, color: '5B7A8C'
+                            })]
+                        }));
                     }
 
-                    // Category (small, letter-spaced, grey)
                     children.push(new Paragraph({
-                        heading: HeadingLevel.HEADING_2,
-                        spacing: { line: DOUBLE_LINE, after: 100 },
+                        spacing: { line: lineSpacing, before: 400 },
+                        alignment: AlignmentType.CENTER,
                         children: [new TextRun({
-                            text: String(color.category).toUpperCase(),
-                            color: '8A8A8A',
-                            size: 22,
-                            characterSpacing: 40
+                            text: new Date().toLocaleDateString(), size: 22, color: '8A8A8A'
                         })]
                     }));
 
-                    // Name (large heading)
-                    children.push(new Paragraph({
-                        heading: HeadingLevel.HEADING_1,
-                        spacing: { line: DOUBLE_LINE, after: 260 },
-                        children: [new TextRun({
-                            text: color.name,
-                            size: 52,
-                            bold: true,
-                            color: '1F2D3D'
-                        })]
-                    }));
+                    children.push(new Paragraph({ children: [new PageBreak()] }));
 
-                    // Color sample block with a 2px black border on all four sides.
-                    // insideHorizontal / insideVertical are set to size 0 / none so
-                    // only the outer edges receive the visible border.
-                    children.push(new Table({
-                        width: { size: 100, type: WidthType.PERCENTAGE },
-                        borders: {
-                            top: swatchBorder,
-                            bottom: swatchBorder,
-                            left: swatchBorder,
-                            right: swatchBorder,
-                            insideHorizontal: { style: 'none', size: 0, color: '000000' },
-                            insideVertical: { style: 'none', size: 0, color: '000000' }
-                        },
-                        rows: [
-                            new TableRow({
-                                height: { value: 1600, rule: 'atLeast' },
-                                children: [
-                                    new TableCell({
-                                        shading: { type: 'clear', color: 'auto', fill: hexFill },
-                                        children: [new Paragraph({ children: [new TextRun({ text: '' })] })]
-                                    })
-                                ]
-                            })
-                        ]
-                    }));
+                    // ===== One page per color =====
+                    colors.forEach((color, index) => {
+                        const hexFill = color.hex.replace('#', '');
 
-                    children.push(new Paragraph({ spacing: { line: DOUBLE_LINE }, children: [] }));
+                        if (index > 0) {
+                            children.push(new Paragraph({ children: [new PageBreak()] }));
+                        }
 
-                    // Values table
-                    const valueRows = [
-                        ['HEX', color.hex],
-                        ['RGB', color.rgb],
-                        ['HSL', color.hsl],
-                        ['HSB', color.hsb],
-                        ['HWB', rgbToHwbString(color.rgbRaw)]
-                    ];
+                        // Category
+                        children.push(new Paragraph({
+                            spacing: { line: lineSpacing, after: 100 },
+                            children: [new TextRun({
+                                text: String(color.category).toUpperCase(),
+                                color: '8A8A8A',
+                                size: categorySize,
+                                characterSpacing: 40
+                            })]
+                        }));
 
-                    children.push(new Table({
-                        width: { size: 100, type: WidthType.PERCENTAGE },
-                        borders: tableBorders,
-                        rows: valueRows.map(pair => new TableRow({
-                            children: [
-                                new TableCell({
-                                    width: { size: 22, type: WidthType.PERCENTAGE },
-                                    shading: { type: 'clear', color: 'auto', fill: 'F2F4F7' },
-                                    margins: cellMargins,
-                                    children: [new Paragraph({
-                                        children: [new TextRun({ text: pair[0], bold: true, color: '1F2D3D' })]
-                                    })]
-                                }),
-                                new TableCell({
-                                    width: { size: 78, type: WidthType.PERCENTAGE },
-                                    margins: cellMargins,
-                                    children: [new Paragraph({
-                                        children: [new TextRun({ text: pair[1], font: 'Consolas' })]
-                                    })]
+                        // Name
+                        children.push(new Paragraph({
+                            heading: HeadingLevel.HEADING_1,
+                            spacing: { line: lineSpacing, after: 260 },
+                            children: [new TextRun({
+                                text: color.name,
+                                size: titleSize,
+                                bold: true,
+                                color: '1F2D3D'
+                            })]
+                        }));
+
+                        // Color sample block with a 2px black border on all four sides
+                        children.push(new Table({
+                            width: { size: 100, type: WidthType.PERCENTAGE },
+                            borders: {
+                                top: swatchBorder,
+                                bottom: swatchBorder,
+                                left: swatchBorder,
+                                right: swatchBorder,
+                                insideHorizontal: { style: 'none', size: 0, color: '000000' },
+                                insideVertical: { style: 'none', size: 0, color: '000000' }
+                            },
+                            rows: [
+                                new TableRow({
+                                    height: { value: swatchHeight, rule: 'atLeast' },
+                                    children: [
+                                        new TableCell({
+                                            shading: { type: 'clear', color: 'auto', fill: hexFill },
+                                            children: [new Paragraph({ children: [new TextRun({ text: '' })] })]
+                                        })
+                                    ]
                                 })
                             ]
-                        }))
-                    }));
-                });
+                        }));
 
-                const doc = new Document({
-                    creator: 'Color Palette Manager',
-                    title: title,
-                    styles: {
-                        default: {
-                            document: {
-                                run: { font: 'Calibri', size: 24, color: '333333' },
-                                paragraph: { spacing: { line: DOUBLE_LINE } }
-                            }
-                        }
-                    },
-                    sections: [{
-                        properties: {
-                            page: {
-                                margin: { top: 1000, bottom: 1000, left: 1100, right: 1100 }
+                        children.push(new Paragraph({ spacing: { line: lineSpacing }, children: [] }));
+
+                        // Values table
+                        const valueRows = [
+                            ['HEX', color.hex],
+                            ['RGB', color.rgb],
+                            ['HSL', color.hsl],
+                            ['HSB', color.hsb],
+                            ['HWB', rgbToHwbString(color.rgbRaw)]
+                        ];
+
+                        children.push(new Table({
+                            width: { size: 100, type: WidthType.PERCENTAGE },
+                            borders: tableBorders,
+                            rows: valueRows.map(pair => new TableRow({
+                                children: [
+                                    new TableCell({
+                                        width: { size: 22, type: WidthType.PERCENTAGE },
+                                        shading: { type: 'clear', color: 'auto', fill: 'F2F4F7' },
+                                        margins: cellMargins,
+                                        children: [new Paragraph({
+                                            children: [new TextRun({ text: pair[0], bold: true, color: '1F2D3D', size: bodySize })]
+                                        })]
+                                    }),
+                                    new TableCell({
+                                        width: { size: 78, type: WidthType.PERCENTAGE },
+                                        margins: cellMargins,
+                                        children: [new Paragraph({
+                                            children: [new TextRun({ text: pair[1], font: 'Consolas', size: bodySize })]
+                                        })]
+                                    })
+                                ]
+                            }))
+                        }));
+                    });
+
+                    return new Document({
+                        creator: 'Color Palette Manager',
+                        title: title,
+                        styles: {
+                            default: {
+                                document: {
+                                    run: { font: 'Calibri', size: bodySize, color: '333333' },
+                                    paragraph: { spacing: { line: lineSpacing } }
+                                }
                             }
                         },
-                        children
-                    }]
+                        sections: [{
+                            properties: {
+                                page: {
+                                    size: { width: pageSize.width, height: pageSize.height },
+                                    margin: margins
+                                }
+                            },
+                            children
+                        }]
+                    });
+                }
+
+                // Build both variants
+                const letterDoc = buildDocxDocument({
+                    pageSize: PAGE.letter,
+                    margins: { top: 1000, bottom: 1000, left: 1100, right: 1100 }
                 });
 
-                const blob = await Packer.toBlob(doc);
-                saveAs(blob, buildFileName('docx'));
+                const statementDoc = buildDocxDocument({
+                    pageSize: PAGE.statement,
+                    margins: { top: 600, bottom: 600, left: 700, right: 700 }
+                });
+
+                // Pack them
+                const [letterBlob, statementBlob] = await Promise.all([
+                    Packer.toBlob(letterDoc),
+                    Packer.toBlob(statementDoc)
+                ]);
+
+                // Bundle into a ZIP
+                const zip = new JSZip();
+                zip.file('palette-letter.docx', letterBlob);
+                zip.file('palette-statement.docx', statementBlob);
+
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                saveAs(zipBlob, buildFileName('zip'));
             } catch (error) {
-                console.error('Error generating DOCX file:', error);
-                alert('Error generating DOCX file. Please try again.');
+                console.error('Error generating DOCX files:', error);
+                alert('Error generating DOCX files. Please try again.');
             } finally {
                 loadingOverlay.style.display = 'none';
                 loadingOverlayText.textContent = previousOverlayText;
             }
         }
+
         // ============================================================
         // JSON import (same structure as the JSON export)
         // ============================================================
