@@ -499,9 +499,15 @@
             color: var(--primary);
         }
 
+        .dropdown-divider {
+            height: 1px;
+            background-color: #e3e9ee;
+            margin: 6px 4px;
+        }
+
         /* Breathing room at the bottom of the page for the dropdown */
         .bottom-spacer {
-            height: 100px;
+            height: 200px;
         }
 
         /* ---------- CSS modal ---------- */
@@ -683,12 +689,10 @@
                     </div>
 
                     <div class="buttons">
-                        <button id="import-excel-btn" class="btn-primary">Import XLSX</button>
-                        <button id="import-json-btn" class="btn-primary">Import JSON</button>
-                        <input type="file" id="excel-file-input" class="file-input" accept=".xlsx,.csv">
-                        <input type="file" id="json-file-input" class="file-input" accept=".json,application/json">
+                        <button id="import-file-btn" class="btn-primary">Import</button>
+                        <input type="file" id="import-file-input" class="file-input"
+                               accept=".xlsx,.csv,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json">
                     </div>
-
                 </div>
                 
                 <div class="panel">
@@ -731,6 +735,8 @@
                                 <button type="button" data-export="docx">DOCX</button>
                                 <button type="button" data-export="json">JSON</button>
                                 <button type="button" data-export="svg">SVG</button>
+                                <div class="dropdown-divider"></div>
+                                <button type="button" data-export="all">Export All</button>
                             </div>
                         </div>
                     </div>
@@ -810,10 +816,8 @@
         const sortByCategoryBtn = document.getElementById('sort-by-category-btn');
         const clearAllBtn = document.getElementById('clear-all-btn');
         const exportExcelBtn = document.getElementById('export-excel-btn');
-        const importExcelBtn = document.getElementById('import-excel-btn');
-        const excelFileInput = document.getElementById('excel-file-input');
-        const importJsonBtn = document.getElementById('import-json-btn');
-        const jsonFileInput = document.getElementById('json-file-input');
+        const importFileBtn = document.getElementById('import-file-btn');
+        const importFileInput = document.getElementById('import-file-input');
         const showcaseTitleInput = document.getElementById('showcase-title');
         const showcaseDescriptionInput = document.getElementById('showcase-subtitle');
         const includeDateCheckbox = document.getElementById('include-date-checkbox');
@@ -1618,371 +1622,7 @@
             if (contrast >= 4.5) return 'yellow';
             return 'red';
         }
-        
-        async function exportToExcel() {
-            if (colors.length === 0) {
-                alert('No colors to export.');
-                return;
-            }
-            
-            loadingOverlay.style.display = 'flex';
-            
-            try {
-                // Create a new workbook
-                const workbook = new ExcelJS.Workbook();
-                workbook.creator = 'Color Palette Manager';
-                workbook.created = new Date();
-                
-                // ========== SHEET 1: PALETTE ==========
-                const paletteSheet = workbook.addWorksheet('Palette');
-                
-                // Set column widths and headers
-                paletteSheet.columns = [
-                    { header: 'Name', key: 'name', width: 15 },
-                    { header: 'Category', key: 'category', width: 15 },
-                    { header: 'HEX', key: 'hex', width: 15 },
-                    { header: 'Example', key: 'example', width: 10 }
-                ];
-                
-                // Style the header row
-                const paletteHeaderRow = paletteSheet.getRow(1);
-                paletteHeaderRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-                paletteHeaderRow.fill = {
-                    type: 'pattern',
-                    pattern: 'solid',
-                    fgColor: { argb: 'FF2C3E50' }
-                };
-                paletteHeaderRow.alignment = { vertical: 'middle', horizontal: 'center' };
-                
-                // Add color data
-                let rowNumber = 2;
-                colors.forEach(color => {
-                    const row = paletteSheet.getRow(rowNumber);
-                    const hexValue = color.hex.startsWith('#') ? color.hex : `#${color.hex}`;
-                    
-                    row.values = {
-                        name: color.name,
-                        category: color.category,
-                        hex: hexValue,
-                        example: ''
-                    };
-                    
-                    // Style the example cell with the color
-                    const exampleCell = row.getCell('example');
-                    exampleCell.fill = {
-                        type: 'pattern',
-                        pattern: 'solid',
-                        fgColor: { argb: 'FF' + color.hex.substring(1) }
-                    };
-                    exampleCell.font = {
-                        bold: true,
-                        color: { argb: getTextColorForBackground(color.hex) }
-                    };
-                    exampleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-                    
-                    // Add borders
-                    ['A', 'B', 'C', 'D'].forEach(col => {
-                        const cell = row.getCell(col);
-                        cell.border = {
-                            top: { style: 'thin' },
-                            left: { style: 'thin' },
-                            bottom: { style: 'thin' },
-                            right: { style: 'thin' }
-                        };
-                    });
-                    
-                    rowNumber++;
-                });
-                
-                // ========== SHEET 2: CONTRAST REPORT ==========
-                const contrastSheet = workbook.addWorksheet('Contrast Report');
-                
-                // Create header row with background colors
-                const headerRow2 = contrastSheet.addRow(['Background HEX', 'Background Name', 'Text HEX', 'Text Name', 'Contrast Ratio', 'Example']);
-                headerRow2.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-                headerRow2.fill = {
-                    type: 'pattern',
-                    pattern: 'solid',
-                    fgColor: { argb: 'FF2C3E50' }
-                };
-                headerRow2.alignment = { vertical: 'middle', horizontal: 'center' };
-                
-                // Set column widths
-                contrastSheet.columns = [
-                    { width: 15 },
-                    { width: 20 },
-                    { width: 15 },
-                    { width: 20 },
-                    { width: 15 },
-                    { width: 25 }
-                ];
-                
-                // Generate all combinations
-                let contrastRowNumber = 2;
-                let greenCount = 0, yellowCount = 0, redCount = 0;
-                
-                for (const bgColor of colors) {
-                    for (const textColor of colors) {
-                        const contrast = getContrastRatio(textColor.hex, bgColor.hex);
-                        const quality = getContrastQuality(contrast);
-                        
-                        // Count by quality
-                        if (quality === 'green') greenCount++;
-                        else if (quality === 'yellow') yellowCount++;
-                        else redCount++;
-                        
-                        const row = contrastSheet.addRow([
-                            bgColor.hex,
-                            bgColor.name,
-                            textColor.hex,
-                            textColor.name,
-                            contrast.toFixed(2),
-                            'Sample Text'
-                        ]);
-                        
-                        // Style the contrast cell based on contrast ratio
-                        const contrastCell = row.getCell(5);
-                        contrastCell.fill = {
-                            type: 'pattern',
-                            pattern: 'solid',
-                            fgColor: { argb: 'FF' + getContrastColor(contrast) }
-                        };
-                        contrastCell.font = { bold: true };
-                        contrastCell.alignment = { vertical: 'middle', horizontal: 'center' };
-                        
-                        // Style the example cell with background and text colors
-                        const exampleCell = row.getCell(6);
-                        exampleCell.fill = {
-                            type: 'pattern',
-                            pattern: 'solid',
-                            fgColor: { argb: 'FF' + bgColor.hex.substring(1) }
-                        };
-                        exampleCell.font = {
-                            color: { argb: 'FF' + textColor.hex.substring(1) },
-                            bold: true
-                        };
-                        exampleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-                        
-                        // Add borders to all cells
-                        for (let i = 1; i <= 6; i++) {
-                            const cell = row.getCell(i);
-                            cell.border = {
-                                top: { style: 'thin' },
-                                left: { style: 'thin' },
-                                bottom: { style: 'thin' },
-                                right: { style: 'thin' }
-                            };
-                        }
-                        
-                        contrastRowNumber++;
-                    }
-                }
-                
-                // ========== SHEET 3: SUMMARY ==========
-                const summarySheet = workbook.addWorksheet('Summary');
-                
-                // Format date and time
-                const now = new Date();
-                const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                const timeZoneAbbr = getTimeZoneAbbreviation(timeZone);
-                const formattedDateTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} ${timeZoneAbbr}`;
-                
-                // Add summary data
-                const totalColors = colors.length;
-                const totalCombinations = totalColors * totalColors;
-                
-                // Count colors by category
-                const categoryCounts = {};
-                colors.forEach(color => {
-                    categoryCounts[color.category] = (categoryCounts[color.category] || 0) + 1;
-                });
-                
-                summarySheet.columns = [
-                    { header: 'Metric', key: 'metric', width: 35 },
-                    { header: 'Value', key: 'value', width: 25 }
-                ];
-                
-                // Style header
-                const summaryHeader = summarySheet.getRow(1);
-                summaryHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-                summaryHeader.fill = {
-                    type: 'pattern',
-                    pattern: 'solid',
-                    fgColor: { argb: 'FF2C3E50' }
-                };
-                summaryHeader.alignment = { vertical: 'middle', horizontal: 'center' };
-                
-                // Add summary rows
-                const summaryData = [
-                    ['Title', showcaseTitleInput.value.trim() || 'Color Palette'],
-                    ['Subtitle', showcaseDescriptionInput.value.trim() || ''],
-                    ['', ''],
-                    ['Total Colors', totalColors],
-                    ['Total Combinations', totalCombinations],
-                    ['Good Contrast (≥ 7:1)', greenCount],
-                    ['Mid Contrast (4.5:1 - 7:1)', yellowCount],
-                    ['Poor Contrast (< 4.5:1)', redCount],
-                    ['', ''],
-                    ['Colors by Category', '']
-                ];
-                
-                // Add category counts
-                Object.entries(categoryCounts).forEach(([category, count]) => {
-                    summaryData.push([`  ${category}`, count]);
-                });
-                
-                summaryData.push(
-                    ['', ''],
-                    ['Generated on', formattedDateTime]
-                );
-                
-                // Populate summary sheet
-                summaryData.forEach(([metric, value], index) => {
-                    const row = summarySheet.addRow({ metric, value });
-                    
-                    // Style the rows
-                    if (index === 0) {
-                        // This is actually row 2 because header is row 1
-                        row.font = { bold: true };
-                    }
-                    
-                    // Add borders
-                    row.getCell('metric').border = {
-                        top: { style: 'thin' },
-                        left: { style: 'thin' },
-                        bottom: { style: 'thin' },
-                        right: { style: 'thin' }
-                    };
-                    row.getCell('value').border = {
-                        top: { style: 'thin' },
-                        left: { style: 'thin' },
-                        bottom: { style: 'thin' },
-                        right: { style: 'thin' }
-                    };
-                });
-                
 
-                // ========== SHEET 4: DETAILS ==========
-                const detailsSheet = workbook.addWorksheet('Details');
-
-                // Set column headers
-                detailsSheet.columns = [
-                    { header: 'Name', key: 'name', width: 15 },
-                    { header: 'Category', key: 'category', width: 15 },
-                    { header: 'Example', key: 'example', width: 10 },
-                    { header: 'HEX', key: 'hex', width: 10 },
-                    { header: 'R (RGB)', key: 'r', width: 10 },
-                    { header: 'G (RGB)', key: 'g', width: 10 },
-                    { header: 'B (RGB)', key: 'b', width: 10 },
-                    { header: 'H (HSB)', key: 'h_hsb', width: 10 },
-                    { header: 'S (HSB)', key: 's_hsb', width: 10 },
-                    { header: 'B (HSB)', key: 'b_hsb', width: 10 },
-                    { header: 'H (HSL)', key: 'h_hsl', width: 10 },
-                    { header: 'S (HSL)', key: 's_hsl', width: 10 },
-                    { header: 'L (HSL)', key: 'l_hsl', width: 10 }
-                ];
-
-                // Style the header row
-                const detailsHeaderRow = detailsSheet.getRow(1);
-                detailsHeaderRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-                detailsHeaderRow.fill = {
-                    type: 'pattern',
-                    pattern: 'solid',
-                    fgColor: { argb: 'FF2C3E50' }
-                };
-                detailsHeaderRow.alignment = { vertical: 'middle', horizontal: 'center' };
-
-                // Add color data
-                let detailsRowNumber = 2;
-                colors.forEach(color => {
-                    const row = detailsSheet.getRow(detailsRowNumber);
-                    
-                    row.values = {
-                        name: color.name,
-                        category: color.category,
-                        example: '', // Leave blank for coloring
-                        hex: color.hex,
-                        r: color.rgbRaw.r,
-                        g: color.rgbRaw.g,
-                        b: color.rgbRaw.b,
-                        h_hsb: color.hsbRaw.h,
-                        s_hsb: color.hsbRaw.s,
-                        b_hsb: color.hsbRaw.b,
-                        h_hsl: color.hslRaw.h,
-                        s_hsl: color.hslRaw.s,
-                        l_hsl: color.hslRaw.l
-                    };
-                    
-                    // Style the example cell with the color
-                    const exampleCell = row.getCell('example');
-                    exampleCell.fill = {
-                        type: 'pattern',
-                        pattern: 'solid',
-                        fgColor: { argb: 'FF' + color.hex.substring(1) }
-                    };
-                    exampleCell.border = {
-                        top: { style: 'thin' },
-                        left: { style: 'thin' },
-                        bottom: { style: 'thin' },
-                        right: { style: 'thin' }
-                    };
-                    
-                    // Add borders to all cells
-                    ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].forEach(col => {
-                        const cell = row.getCell(col);
-                        cell.border = {
-                            top: { style: 'thin' },
-                            left: { style: 'thin' },
-                            bottom: { style: 'thin' },
-                            right: { style: 'thin' }
-                        };
-                        
-                        // Center align numeric values
-                        if (['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].includes(col)) {
-                            cell.alignment = { vertical: 'middle', horizontal: 'center' };
-                        }
-                    });
-                    
-                    detailsRowNumber++;
-                });
-
-                // Auto-fit columns for better printing
-                detailsSheet.columns.forEach(column => {
-                    if (column.key && column.key !== 'example') {
-                        column.width = Math.max(column.width || 0, column.header.length + 2);
-                    }
-                });
-                // Generate Excel file
-                const buffer = await workbook.xlsx.writeBuffer();
-                
-                // Create a blob and download
-                const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                
-                // Get title for filename or use default
-                let fileName = showcaseTitleInput.value.trim();
-                if (!fileName) fileName = 'Color Palette';
-
-                // Clean filename (remove invalid characters)
-                fileName = fileName.replace(/[<>:"/\\|?*]/g, '-').replace(/\s+/g, '-');
-
-                // Get current date for filename if included in export
-                const includeDate = includeDateCheckbox.checked;
-                if (includeDate) {
-                    const dateStr = now.toISOString().split('T')[0];
-                    fileName = `${fileName}-${dateStr}.xlsx`;
-                } else {
-                    fileName = `${fileName}.xlsx`;
-                }
-
-                saveAs(blob, fileName);                
-            } catch (error) {
-                console.error('Error generating Excel file:', error);
-                alert('Error generating Excel file. Please try again.');
-            } finally {
-                loadingOverlay.style.display = 'none';
-            }
-        }
-        
         function getTextColorForBackground(hexColor) {
             // Convert hex to RGB
             const rgb = hexToRgb(hexColor);
@@ -2015,36 +1655,404 @@
             
             return tzMap[timeZone] || timeZone.split('/').pop().substring(0, 3).toUpperCase();
         }
+
+        // ============================================================
+        // Excel: build (returns Blob) + export (saves file)
+        // ============================================================
+        async function buildExcelBlob() {
+            // Create a new workbook
+            const workbook = new ExcelJS.Workbook();
+            workbook.creator = 'Color Palette Manager';
+            workbook.created = new Date();
+
+            // ========== SHEET 1: PALETTE ==========
+            const paletteSheet = workbook.addWorksheet('Palette');
+
+            // Set column widths and headers
+            paletteSheet.columns = [
+                { header: 'Name', key: 'name', width: 15 },
+                { header: 'Category', key: 'category', width: 15 },
+                { header: 'HEX', key: 'hex', width: 15 },
+                { header: 'Example', key: 'example', width: 10 }
+            ];
+
+            // Style the header row
+            const paletteHeaderRow = paletteSheet.getRow(1);
+            paletteHeaderRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            paletteHeaderRow.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: 'FF2C3E50' }
+            };
+            paletteHeaderRow.alignment = { vertical: 'middle', horizontal: 'center' };
+
+            // Add color data
+            let rowNumber = 2;
+            colors.forEach(color => {
+                const row = paletteSheet.getRow(rowNumber);
+                const hexValue = color.hex.startsWith('#') ? color.hex : `#${color.hex}`;
+
+                row.values = {
+                    name: color.name,
+                    category: color.category,
+                    hex: hexValue,
+                    example: ''
+                };
+
+                // Style the example cell with the color
+                const exampleCell = row.getCell('example');
+                exampleCell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: 'FF' + color.hex.substring(1) }
+                };
+                exampleCell.font = {
+                    bold: true,
+                    color: { argb: getTextColorForBackground(color.hex) }
+                };
+                exampleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                // Add borders
+                ['A', 'B', 'C', 'D'].forEach(col => {
+                    const cell = row.getCell(col);
+                    cell.border = {
+                        top: { style: 'thin' },
+                        left: { style: 'thin' },
+                        bottom: { style: 'thin' },
+                        right: { style: 'thin' }
+                    };
+                });
+
+                rowNumber++;
+            });
+
+            // ========== SHEET 2: CONTRAST REPORT ==========
+            const contrastSheet = workbook.addWorksheet('Contrast Report');
+
+            // Create header row with background colors
+            const headerRow2 = contrastSheet.addRow(['Background HEX', 'Background Name', 'Text HEX', 'Text Name', 'Contrast Ratio', 'Example']);
+            headerRow2.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            headerRow2.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: 'FF2C3E50' }
+            };
+            headerRow2.alignment = { vertical: 'middle', horizontal: 'center' };
+
+            // Set column widths
+            contrastSheet.columns = [
+                { width: 15 },
+                { width: 20 },
+                { width: 15 },
+                { width: 20 },
+                { width: 15 },
+                { width: 25 }
+            ];
+
+            // Generate all combinations
+            let contrastRowNumber = 2;
+            let greenCount = 0, yellowCount = 0, redCount = 0;
+
+            for (const bgColor of colors) {
+                for (const textColor of colors) {
+                    const contrast = getContrastRatio(textColor.hex, bgColor.hex);
+                    const quality = getContrastQuality(contrast);
+
+                    // Count by quality
+                    if (quality === 'green') greenCount++;
+                    else if (quality === 'yellow') yellowCount++;
+                    else redCount++;
+
+                    const row = contrastSheet.addRow([
+                        bgColor.hex,
+                        bgColor.name,
+                        textColor.hex,
+                        textColor.name,
+                        contrast.toFixed(2),
+                        'Sample Text'
+                    ]);
+
+                    // Style the contrast cell based on contrast ratio
+                    const contrastCell = row.getCell(5);
+                    contrastCell.fill = {
+                        type: 'pattern',
+                        pattern: 'solid',
+                        fgColor: { argb: 'FF' + getContrastColor(contrast) }
+                    };
+                    contrastCell.font = { bold: true };
+                    contrastCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                    // Style the example cell with background and text colors
+                    const exampleCell = row.getCell(6);
+                    exampleCell.fill = {
+                        type: 'pattern',
+                        pattern: 'solid',
+                        fgColor: { argb: 'FF' + bgColor.hex.substring(1) }
+                    };
+                    exampleCell.font = {
+                        color: { argb: 'FF' + textColor.hex.substring(1) },
+                        bold: true
+                    };
+                    exampleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                    // Add borders to all cells
+                    for (let i = 1; i <= 6; i++) {
+                        const cell = row.getCell(i);
+                        cell.border = {
+                            top: { style: 'thin' },
+                            left: { style: 'thin' },
+                            bottom: { style: 'thin' },
+                            right: { style: 'thin' }
+                        };
+                    }
+
+                    contrastRowNumber++;
+                }
+            }
+
+            // ========== SHEET 3: SUMMARY ==========
+            const summarySheet = workbook.addWorksheet('Summary');
+
+            // Format date and time
+            const now = new Date();
+            const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            const timeZoneAbbr = getTimeZoneAbbreviation(timeZone);
+            const formattedDateTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} ${timeZoneAbbr}`;
+
+            // Add summary data
+            const totalColors = colors.length;
+            const totalCombinations = totalColors * totalColors;
+
+            // Count colors by category
+            const categoryCounts = {};
+            colors.forEach(color => {
+                categoryCounts[color.category] = (categoryCounts[color.category] || 0) + 1;
+            });
+
+            summarySheet.columns = [
+                { header: 'Metric', key: 'metric', width: 35 },
+                { header: 'Value', key: 'value', width: 25 }
+            ];
+
+            // Style header
+            const summaryHeader = summarySheet.getRow(1);
+            summaryHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            summaryHeader.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: 'FF2C3E50' }
+            };
+            summaryHeader.alignment = { vertical: 'middle', horizontal: 'center' };
+
+            // Add summary rows
+            const summaryData = [
+                ['Title', showcaseTitleInput.value.trim() || 'Color Palette'],
+                ['Subtitle', showcaseDescriptionInput.value.trim() || ''],
+                ['', ''],
+                ['Total Colors', totalColors],
+                ['Total Combinations', totalCombinations],
+                ['Good Contrast (≥ 7:1)', greenCount],
+                ['Mid Contrast (4.5:1 - 7:1)', yellowCount],
+                ['Poor Contrast (< 4.5:1)', redCount],
+                ['', ''],
+                ['Colors by Category', '']
+            ];
+
+            // Add category counts
+            Object.entries(categoryCounts).forEach(([category, count]) => {
+                summaryData.push([`  ${category}`, count]);
+            });
+
+            summaryData.push(
+                ['', ''],
+                ['Generated on', formattedDateTime]
+            );
+
+            // Populate summary sheet
+            summaryData.forEach(([metric, value], index) => {
+                const row = summarySheet.addRow({ metric, value });
+
+                // Style the rows
+                if (index === 0) {
+                    // This is actually row 2 because header is row 1
+                    row.font = { bold: true };
+                }
+
+                // Add borders
+                row.getCell('metric').border = {
+                    top: { style: 'thin' },
+                    left: { style: 'thin' },
+                    bottom: { style: 'thin' },
+                    right: { style: 'thin' }
+                };
+                row.getCell('value').border = {
+                    top: { style: 'thin' },
+                    left: { style: 'thin' },
+                    bottom: { style: 'thin' },
+                    right: { style: 'thin' }
+                };
+            });
+
+            // ========== SHEET 4: DETAILS ==========
+            const detailsSheet = workbook.addWorksheet('Details');
+
+            // Set column headers
+            detailsSheet.columns = [
+                { header: 'Name', key: 'name', width: 15 },
+                { header: 'Category', key: 'category', width: 15 },
+                { header: 'Example', key: 'example', width: 10 },
+                { header: 'HEX', key: 'hex', width: 10 },
+                { header: 'R (RGB)', key: 'r', width: 10 },
+                { header: 'G (RGB)', key: 'g', width: 10 },
+                { header: 'B (RGB)', key: 'b', width: 10 },
+                { header: 'H (HSB)', key: 'h_hsb', width: 10 },
+                { header: 'S (HSB)', key: 's_hsb', width: 10 },
+                { header: 'B (HSB)', key: 'b_hsb', width: 10 },
+                { header: 'H (HSL)', key: 'h_hsl', width: 10 },
+                { header: 'S (HSL)', key: 's_hsl', width: 10 },
+                { header: 'L (HSL)', key: 'l_hsl', width: 10 }
+            ];
+
+            // Style the header row
+            const detailsHeaderRow = detailsSheet.getRow(1);
+            detailsHeaderRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            detailsHeaderRow.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: 'FF2C3E50' }
+            };
+            detailsHeaderRow.alignment = { vertical: 'middle', horizontal: 'center' };
+
+            // Add color data
+            let detailsRowNumber = 2;
+            colors.forEach(color => {
+                const row = detailsSheet.getRow(detailsRowNumber);
+
+                row.values = {
+                    name: color.name,
+                    category: color.category,
+                    example: '', // Leave blank for coloring
+                    hex: color.hex,
+                    r: color.rgbRaw.r,
+                    g: color.rgbRaw.g,
+                    b: color.rgbRaw.b,
+                    h_hsb: color.hsbRaw.h,
+                    s_hsb: color.hsbRaw.s,
+                    b_hsb: color.hsbRaw.b,
+                    h_hsl: color.hslRaw.h,
+                    s_hsl: color.hslRaw.s,
+                    l_hsl: color.hslRaw.l
+                };
+
+                // Style the example cell with the color
+                const exampleCell = row.getCell('example');
+                exampleCell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: 'FF' + color.hex.substring(1) }
+                };
+                exampleCell.border = {
+                    top: { style: 'thin' },
+                    left: { style: 'thin' },
+                    bottom: { style: 'thin' },
+                    right: { style: 'thin' }
+                };
+
+                // Add borders to all cells
+                ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].forEach(col => {
+                    const cell = row.getCell(col);
+                    cell.border = {
+                        top: { style: 'thin' },
+                        left: { style: 'thin' },
+                        bottom: { style: 'thin' },
+                        right: { style: 'thin' }
+                    };
+
+                    // Center align numeric values
+                    if (['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].includes(col)) {
+                        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                    }
+                });
+
+                detailsRowNumber++;
+            });
+
+            // Auto-fit columns for better printing
+            detailsSheet.columns.forEach(column => {
+                if (column.key && column.key !== 'example') {
+                    column.width = Math.max(column.width || 0, column.header.length + 2);
+                }
+            });
+
+            // Generate Excel file
+            const buffer = await workbook.xlsx.writeBuffer();
+
+            return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        async function exportToExcel() {
+            if (colors.length === 0) {
+                alert('No colors to export.');
+                return;
+            }
+
+            loadingOverlay.style.display = 'flex';
+
+            try {
+                const blob = await buildExcelBlob();
+
+                // Get title for filename or use default
+                let fileName = showcaseTitleInput.value.trim();
+                if (!fileName) fileName = 'Color Palette';
+
+                // Clean filename (remove invalid characters)
+                fileName = fileName.replace(/[<>:"/\\|?*]/g, '-').replace(/\s+/g, '-');
+
+                // Get current date for filename if included in export
+                if (includeDateCheckbox.checked) {
+                    const dateStr = new Date().toISOString().split('T')[0];
+                    fileName = `${fileName}-${dateStr}.xlsx`;
+                } else {
+                    fileName = `${fileName}.xlsx`;
+                }
+
+                saveAs(blob, fileName);
+            } catch (error) {
+                console.error('Error generating Excel file:', error);
+                alert('Error generating Excel file. Please try again.');
+            } finally {
+                loadingOverlay.style.display = 'none';
+            }
+        }
         
-        async function importFromExcel(event) {
+        async function importFromFile(event) {
             const file = event.target.files[0];
             if (!file) return;
-            
+
             loadingOverlay.style.display = 'flex';
-            
+
             try {
-                // Check file extension
                 const fileName = file.name.toLowerCase();
-                
-                if (fileName.endsWith('.csv')) {
-                    // Handle CSV import (legacy format)
-                    await importFromCSV(file);
+
+                if (fileName.endsWith('.json')) {
+                    const text = await file.text();
+                    importFromJSONText(text);
                 } else if (fileName.endsWith('.xlsx')) {
-                    // Handle Excel import
                     await importFromXLSX(file);
+                } else if (fileName.endsWith('.csv')) {
+                    await importFromCSV(file);
                 } else {
-                    alert('Please select a .csv or .xlsx file.');
+                    alert('Please select an .xlsx, .csv, or .json file.');
                 }
-                
             } catch (error) {
                 console.error('Error importing file:', error);
                 alert('Error importing file. Please make sure it is in the correct format.');
             } finally {
                 loadingOverlay.style.display = 'none';
-                excelFileInput.value = '';
+                importFileInput.value = '';
             }
         }
-        
+
         async function importFromCSV(file) {
             const reader = new FileReader();
             
@@ -2242,16 +2250,14 @@
             });
         }
         
-        function saveShowcaseAsHtml() {
-            if (colors.length === 0) {
-                alert('No colors to save.');
-                return;
-            }
-            
+        // ============================================================
+        // HTML: build (returns string) + export (saves file)
+        // ============================================================
+        function buildShowcaseHtml() {
             const title = showcaseTitleInput.value.trim() || 'Color Palette';
             const description = showcaseDescriptionInput.value.trim() || title;
             const includeDate = includeDateCheckbox.checked;
-            
+
             // Create HTML content for the showcase
             let htmlContent = `<!DOCTYPE html>
 <html lang="en">
@@ -2378,17 +2384,17 @@
         <header>
             <h1>${title}</h1>
             <p class="description">${description}</p>`;
-            
+
             if (includeDate) {
                 htmlContent += `<p class="subtitle">Generated on ${new Date().toLocaleDateString()}</p>`;
             }
-            
+
             htmlContent += `</header>`;
-            
+
             // Group colors by category while preserving order
             const colorsByCategory = {};
             const categoryOrder = [];
-            
+
             colors.forEach(color => {
                 if (!colorsByCategory[color.category]) {
                     colorsByCategory[color.category] = [];
@@ -2396,7 +2402,7 @@
                 }
                 colorsByCategory[color.category].push(color);
             });
-            
+
             // Remove duplicates from categoryOrder while preserving order
             const uniqueCategories = [];
             categoryOrder.forEach(category => {
@@ -2404,14 +2410,14 @@
                     uniqueCategories.push(category);
                 }
             });
-            
+
             // Add color sections in the same order as in the app
             uniqueCategories.forEach(category => {
                 htmlContent += `
         <div class="category-section">
             <h3 class="category-header">${category}</h3>
             <div class="color-display">`;
-                
+
                 colorsByCategory[category].forEach(color => {
                     htmlContent += `
                 <div class="color-card">
@@ -2433,12 +2439,12 @@
                     </div>
                 </div>`;
                 });
-                
+
                 htmlContent += `
             </div>
         </div>`;
             });
-            
+
             htmlContent += `
         <footer>
             <p>${title} &copy; ${new Date().getFullYear()}</p>
@@ -2446,7 +2452,20 @@
     </div>
 </body>
 </html>`;
-            
+
+            return htmlContent;
+        }
+
+        function saveShowcaseAsHtml() {
+            if (colors.length === 0) {
+                alert('No colors to save.');
+                return;
+            }
+
+            const htmlContent = buildShowcaseHtml();
+            const title = showcaseTitleInput.value.trim() || 'Color Palette';
+            const includeDate = includeDateCheckbox.checked;
+
             // Get title for filename or use default
             let fileName = title.replace(/[<>:"/\\|?*]/g, '-').replace(/\s+/g, '-');
 
@@ -2493,7 +2512,7 @@
             }
         }
 
-        function buildFileName(extension) {
+        function buildBaseName() {
             let name = (showcaseTitleInput.value.trim() || 'Color Palette')
                 .replace(/[<>:"/\\|?*]/g, '-')
                 .replace(/\s+/g, '-')
@@ -2506,7 +2525,11 @@
                 name += '-' + new Date().toISOString().split('T')[0];
             }
 
-            return name + '.' + extension;
+            return name;
+        }
+
+        function buildFileName(extension) {
+            return buildBaseName() + '.' + extension;
         }
 
         function cssVarName(name, usedNames) {
@@ -2592,14 +2615,10 @@
             saveAs(blob, buildFileName('css'));
         }
 
-        // JSON export: includes showcase title, subtitle, date, and colors.
-        // The same structure is accepted by the JSON importer.
-        function exportToJson() {
-            if (colors.length === 0) {
-                alert('No colors to export.');
-                return;
-            }
-
+        // ============================================================
+        // JSON: build (returns Blob) + export (saves file)
+        // ============================================================
+        function buildJsonBlob() {
             const data = {
                 title: showcaseTitleInput.value.trim() || 'Color Palette',
                 subtitle: showcaseDescriptionInput.value.trim() || '',
@@ -2619,16 +2638,24 @@
                 };
             });
 
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-            saveAs(blob, buildFileName('json'));
+            return new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         }
 
-        function exportToSvg() {
+        // JSON export: includes showcase title, subtitle, date, and colors.
+        // The same structure is accepted by the JSON importer.
+        function exportToJson() {
             if (colors.length === 0) {
                 alert('No colors to export.');
                 return;
             }
 
+            saveAs(buildJsonBlob(), buildFileName('json'));
+        }
+
+        // ============================================================
+        // SVG: build (returns string) + export (saves file)
+        // ============================================================
+        function buildSvg() {
             const size = 200;
             const cx = size / 2;
             const cy = size / 2;
@@ -2703,8 +2730,243 @@
             svg += `  </g>\n`;
             svg += `</svg>`;
 
-            const blob = new Blob([svg], { type: 'image/svg+xml' });
+            return svg;
+        }
+
+        function exportToSvg() {
+            if (colors.length === 0) {
+                alert('No colors to export.');
+                return;
+            }
+
+            const blob = new Blob([buildSvg()], { type: 'image/svg+xml' });
             saveAs(blob, buildFileName('svg'));
+        }
+
+        // ============================================================
+        // DOCX: build (returns { letterBlob, statementBlob }) + export
+        // ============================================================
+        function ensureDocxLibraries() {
+            if (typeof docx === 'undefined') {
+                alert('The DOCX library could not be loaded. Please check your internet connection and try again.');
+                return false;
+            }
+            if (typeof JSZip === 'undefined') {
+                alert('The ZIP library could not be loaded. Please check your internet connection and try again.');
+                return false;
+            }
+            return true;
+        }
+
+        // Builds both DOCX variants (Letter and Statement) and returns their blobs.
+        async function buildDocxBlobs() {
+            const {
+                Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+                WidthType, HeadingLevel, PageBreak, AlignmentType
+            } = docx;
+
+            const title = showcaseTitleInput.value.trim() || 'Color Palette';
+            const subtitle = showcaseDescriptionInput.value.trim() || '';
+
+            // OOXML border sizes are in eighths of a point.
+            // 2px at 96 DPI ≈ 1.5pt ≈ 12 eighths. Use 16 for a true 2pt border.
+            const SWATCH_BORDER_SIZE = 16;
+            const swatchBorder = { style: 'single', size: SWATCH_BORDER_SIZE, color: '000000' };
+
+            const thinBorder = { style: 'single', size: 4, color: 'D0D0D0' };
+            const tableBorders = {
+                top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder,
+                insideHorizontal: thinBorder, insideVertical: thinBorder
+            };
+
+            // Page dimensions in twips (1 inch = 1440 twips)
+            const PAGE = {
+                letter:    { width: 12240, height: 15840 },
+                statement: { width: 7920,  height: 12240 }
+            };
+
+            // Builds one DOCX variant: title page, then one page per color.
+            function buildDocxDocument({ pageSize, margins }) {
+                const lineSpacing = 360;      // 1.5 spacing
+                const swatchHeight = 1600;    // twips (~1.1")
+                const titleSize = 52;
+                const categorySize = 24;
+                const bodySize = 24;
+
+                const cellMargins = { top: 200, bottom: 80, left: 180, right: 180 };
+                const children = [];
+
+                // ===== Title page =====
+                children.push(new Paragraph({
+                    spacing: { line: lineSpacing, before: 2400, after: 200 },
+                    alignment: AlignmentType.CENTER,
+                    children: [new TextRun({
+                        text: title, size: 72, bold: true, color: '000000'
+                    })]
+                }));
+
+                if (subtitle) {
+                    children.push(new Paragraph({
+                        spacing: { line: lineSpacing, after: 200 },
+                        alignment: AlignmentType.CENTER,
+                        children: [new TextRun({
+                            text: subtitle, size: 28, italics: true, color: '202020'
+                        })]
+                    }));
+                }
+
+                // Get current date for filename if included in export
+                const includeDate = includeDateCheckbox.checked;
+                if (includeDate) {
+                    children.push(new Paragraph({
+                        spacing: { line: lineSpacing, before: 400 },
+                        alignment: AlignmentType.CENTER,
+                        children: [new TextRun({
+                            text: new Date().toLocaleDateString('en-US', {
+                                month: 'long',
+                                day: 'numeric',
+                                year: 'numeric'
+                            }), // → "December 16, 2025"
+                            size: 22,
+                            color: '404040'
+                        })]
+                    }));
+                }
+
+                children.push(new Paragraph({ children: [new PageBreak()] }));
+
+                // ===== One page per color =====
+                colors.forEach((color, index) => {
+                    const hexFill = color.hex.replace('#', '');
+
+                    if (index > 0) {
+                        children.push(new Paragraph({ children: [new PageBreak()] }));
+                    }
+
+                    // Category
+                    children.push(new Paragraph({
+                        spacing: { line: lineSpacing, after: 100 },
+                        children: [new TextRun({
+                            text: String(color.category).toUpperCase(),
+                            color: '202020',
+                            size: categorySize,
+                            characterSpacing: 40
+                        })]
+                    }));
+
+                    // Name
+                    children.push(new Paragraph({
+                        heading: HeadingLevel.HEADING_1,
+                        spacing: { line: lineSpacing, after: 260 },
+                        children: [new TextRun({
+                            text: color.name,
+                            size: titleSize,
+                            bold: true,
+                            color: '000000'
+                        })]
+                    }));
+
+                    // Color sample block with a 2px black border on all four sides
+                    children.push(new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        borders: {
+                            top: swatchBorder,
+                            bottom: swatchBorder,
+                            left: swatchBorder,
+                            right: swatchBorder,
+                            insideHorizontal: { style: 'none', size: 0, color: '000000' },
+                            insideVertical: { style: 'none', size: 0, color: '000000' }
+                        },
+                        rows: [
+                            new TableRow({
+                                height: { value: swatchHeight, rule: 'atLeast' },
+                                children: [
+                                    new TableCell({
+                                        shading: { type: 'clear', color: 'auto', fill: hexFill },
+                                        children: [new Paragraph({ children: [new TextRun({ text: '' })] })]
+                                    })
+                                ]
+                            })
+                        ]
+                    }));
+
+                    children.push(new Paragraph({ spacing: { line: lineSpacing }, children: [] }));
+
+                    // Values table
+                    const valueRows = [
+                        ['HEX', color.hex],
+                        ['RGB', color.rgb],
+                        ['HSL', color.hsl],
+                        ['HSB', color.hsb],
+                        ['HWB', rgbToHwbString(color.rgbRaw)]
+                    ];
+
+                    children.push(new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        borders: tableBorders,
+                        rows: valueRows.map(pair => new TableRow({
+                            children: [
+                                new TableCell({
+                                    width: { size: 22, type: WidthType.PERCENTAGE },
+                                    shading: { type: 'clear', color: 'auto', fill: 'F2F4F7' },
+                                    margins: cellMargins,
+                                    children: [new Paragraph({
+                                        children: [new TextRun({ text: pair[0], bold: true, color: '1F2D3D', size: bodySize })]
+                                    })]
+                                }),
+                                new TableCell({
+                                    width: { size: 78, type: WidthType.PERCENTAGE },
+                                    margins: cellMargins,
+                                    children: [new Paragraph({
+                                        children: [new TextRun({ text: pair[1], font: 'Consolas', size: bodySize })]
+                                    })]
+                                })
+                            ]
+                        }))
+                    }));
+                });
+
+                return new Document({
+                    creator: 'Color Palette Manager',
+                    title: title,
+                    styles: {
+                        default: {
+                            document: {
+                                run: { font: 'Calibri', size: bodySize, color: '333333' },
+                                paragraph: { spacing: { line: lineSpacing } }
+                            }
+                        }
+                    },
+                    sections: [{
+                        properties: {
+                            page: {
+                                size: { width: pageSize.width, height: pageSize.height },
+                                margin: margins
+                            }
+                        },
+                        children
+                    }]
+                });
+            }
+
+            // Build both variants
+            const letterDoc = buildDocxDocument({
+                pageSize: PAGE.letter,
+                margins: { top: 1000, bottom: 1000, left: 1100, right: 1100 }
+            });
+
+            const statementDoc = buildDocxDocument({
+                pageSize: PAGE.statement,
+                margins: { top: 600, bottom: 600, left: 700, right: 700 }
+            });
+
+            // Pack them
+            const [letterBlob, statementBlob] = await Promise.all([
+                Packer.toBlob(letterDoc),
+                Packer.toBlob(statementDoc)
+            ]);
+
+            return { letterBlob, statementBlob };
         }
 
         // Exports two DOCX variants bundled in a ZIP:
@@ -2716,225 +2978,14 @@
                 return;
             }
 
-            if (typeof docx === 'undefined') {
-                alert('The DOCX library could not be loaded. Please check your internet connection and try again.');
-                return;
-            }
-            if (typeof JSZip === 'undefined') {
-                alert('The ZIP library could not be loaded. Please check your internet connection and try again.');
-                return;
-            }
+            if (!ensureDocxLibraries()) return;
 
             const previousOverlayText = loadingOverlayText.textContent;
             loadingOverlayText.textContent = 'Generating DOCX files...';
             loadingOverlay.style.display = 'flex';
 
             try {
-                const {
-                    Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
-                    WidthType, HeadingLevel, PageBreak, AlignmentType
-                } = docx;
-
-                const title = showcaseTitleInput.value.trim() || 'Color Palette';
-                const subtitle = showcaseDescriptionInput.value.trim() || '';
-
-                // OOXML border sizes are in eighths of a point.
-                // 2px at 96 DPI ≈ 1.5pt ≈ 12 eighths. Use 16 for a true 2pt border.
-                const SWATCH_BORDER_SIZE = 16;
-                const swatchBorder = { style: 'single', size: SWATCH_BORDER_SIZE, color: '000000' };
-
-                const thinBorder = { style: 'single', size: 4, color: 'D0D0D0' };
-                const tableBorders = {
-                    top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder,
-                    insideHorizontal: thinBorder, insideVertical: thinBorder
-                };
-
-                // Page dimensions in twips (1 inch = 1440 twips)
-                const PAGE = {
-                    letter:    { width: 12240, height: 15840 },
-                    statement: { width: 7920,  height: 12240 }
-                };
-
-                // Builds one DOCX variant: title page, then one page per color.
-                function buildDocxDocument({ pageSize, margins }) {
-                    const lineSpacing = 360;      // 1.5 spacing
-                    const swatchHeight = 1600;    // twips (~1.1")
-                    const titleSize = 52;
-                    const categorySize = 24;
-                    const bodySize = 24;
-
-                    const cellMargins = { top: 200, bottom: 80, left: 180, right: 180 };
-                    const children = [];
-
-                    // ===== Title page =====
-                    children.push(new Paragraph({
-                        spacing: { line: lineSpacing, before: 2400, after: 200 },
-                        alignment: AlignmentType.CENTER,
-                        children: [new TextRun({
-                            text: title, size: 72, bold: true, color: '000000'
-                        })]
-                    }));
-
-                    if (subtitle) {
-                        children.push(new Paragraph({
-                            spacing: { line: lineSpacing, after: 200 },
-                            alignment: AlignmentType.CENTER,
-                            children: [new TextRun({
-                                text: subtitle, size: 28, italics: true, color: '202020'
-                            })]
-                        }));
-                    }
-
-                    // Get current date for filename if included in export
-                    const includeDate = includeDateCheckbox.checked;
-                    if (includeDate) {
-                        children.push(new Paragraph({
-                            spacing: { line: lineSpacing, before: 400 },
-                            alignment: AlignmentType.CENTER,
-                            children: [new TextRun({
-                                text: new Date().toLocaleDateString('en-US', {
-                                    month: 'long',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                }), // → "December 16, 2025"
-                                size: 22,
-                                color: '404040'
-                            })]
-                        }));
-                    }
-
-                    children.push(new Paragraph({ children: [new PageBreak()] }));
-
-                    // ===== One page per color =====
-                    colors.forEach((color, index) => {
-                        const hexFill = color.hex.replace('#', '');
-
-                        if (index > 0) {
-                            children.push(new Paragraph({ children: [new PageBreak()] }));
-                        }
-
-                        // Category
-                        children.push(new Paragraph({
-                            spacing: { line: lineSpacing, after: 100 },
-                            children: [new TextRun({
-                                text: String(color.category).toUpperCase(),
-                                color: '202020',
-                                size: categorySize,
-                                characterSpacing: 40
-                            })]
-                        }));
-
-                        // Name
-                        children.push(new Paragraph({
-                            heading: HeadingLevel.HEADING_1,
-                            spacing: { line: lineSpacing, after: 260 },
-                            children: [new TextRun({
-                                text: color.name,
-                                size: titleSize,
-                                bold: true,
-                                color: '000000'
-                            })]
-                        }));
-
-                        // Color sample block with a 2px black border on all four sides
-                        children.push(new Table({
-                            width: { size: 100, type: WidthType.PERCENTAGE },
-                            borders: {
-                                top: swatchBorder,
-                                bottom: swatchBorder,
-                                left: swatchBorder,
-                                right: swatchBorder,
-                                insideHorizontal: { style: 'none', size: 0, color: '000000' },
-                                insideVertical: { style: 'none', size: 0, color: '000000' }
-                            },
-                            rows: [
-                                new TableRow({
-                                    height: { value: swatchHeight, rule: 'atLeast' },
-                                    children: [
-                                        new TableCell({
-                                            shading: { type: 'clear', color: 'auto', fill: hexFill },
-                                            children: [new Paragraph({ children: [new TextRun({ text: '' })] })]
-                                        })
-                                    ]
-                                })
-                            ]
-                        }));
-
-                        children.push(new Paragraph({ spacing: { line: lineSpacing }, children: [] }));
-
-                        // Values table
-                        const valueRows = [
-                            ['HEX', color.hex],
-                            ['RGB', color.rgb],
-                            ['HSL', color.hsl],
-                            ['HSB', color.hsb],
-                            ['HWB', rgbToHwbString(color.rgbRaw)]
-                        ];
-
-                        children.push(new Table({
-                            width: { size: 100, type: WidthType.PERCENTAGE },
-                            borders: tableBorders,
-                            rows: valueRows.map(pair => new TableRow({
-                                children: [
-                                    new TableCell({
-                                        width: { size: 22, type: WidthType.PERCENTAGE },
-                                        shading: { type: 'clear', color: 'auto', fill: 'F2F4F7' },
-                                        margins: cellMargins,
-                                        children: [new Paragraph({
-                                            children: [new TextRun({ text: pair[0], bold: true, color: '1F2D3D', size: bodySize })]
-                                        })]
-                                    }),
-                                    new TableCell({
-                                        width: { size: 78, type: WidthType.PERCENTAGE },
-                                        margins: cellMargins,
-                                        children: [new Paragraph({
-                                            children: [new TextRun({ text: pair[1], font: 'Consolas', size: bodySize })]
-                                        })]
-                                    })
-                                ]
-                            }))
-                        }));
-                    });
-
-                    return new Document({
-                        creator: 'Color Palette Manager',
-                        title: title,
-                        styles: {
-                            default: {
-                                document: {
-                                    run: { font: 'Calibri', size: bodySize, color: '333333' },
-                                    paragraph: { spacing: { line: lineSpacing } }
-                                }
-                            }
-                        },
-                        sections: [{
-                            properties: {
-                                page: {
-                                    size: { width: pageSize.width, height: pageSize.height },
-                                    margin: margins
-                                }
-                            },
-                            children
-                        }]
-                    });
-                }
-
-                // Build both variants
-                const letterDoc = buildDocxDocument({
-                    pageSize: PAGE.letter,
-                    margins: { top: 1000, bottom: 1000, left: 1100, right: 1100 }
-                });
-
-                const statementDoc = buildDocxDocument({
-                    pageSize: PAGE.statement,
-                    margins: { top: 600, bottom: 600, left: 700, right: 700 }
-                });
-
-                // Pack them
-                const [letterBlob, statementBlob] = await Promise.all([
-                    Packer.toBlob(letterDoc),
-                    Packer.toBlob(statementDoc)
-                ]);
+                const { letterBlob, statementBlob } = await buildDocxBlobs();
 
                 // Bundle into a ZIP
                 const zip = new JSZip();
@@ -2946,6 +2997,62 @@
             } catch (error) {
                 console.error('Error generating DOCX files:', error);
                 alert('Error generating DOCX files. Please try again.');
+            } finally {
+                loadingOverlay.style.display = 'none';
+                loadingOverlayText.textContent = previousOverlayText;
+            }
+        }
+
+        // ============================================================
+        // Export All: one ZIP containing every export format
+        //   *.xlsx, *.json, *.css, palette-letter.docx,
+        //   palette-statement.docx, *.html, *.svg
+        // ============================================================
+        async function exportAll() {
+            if (colors.length === 0) {
+                alert('No colors to export.');
+                return;
+            }
+
+            if (!ensureDocxLibraries()) return;
+
+            const previousOverlayText = loadingOverlayText.textContent;
+            loadingOverlayText.textContent = 'Generating export bundle...';
+            loadingOverlay.style.display = 'flex';
+
+            try {
+                const baseName = buildBaseName();
+
+                // XLSX and DOCX are the async builds; run them together.
+                const [excelBlob, { letterBlob, statementBlob }] = await Promise.all([
+                    buildExcelBlob(),
+                    buildDocxBlobs()
+                ]);
+
+                const zip = new JSZip();
+
+                zip.file(`${baseName}.xlsx`, excelBlob);
+                zip.file(`${baseName}.json`, buildJsonBlob());
+                zip.file(
+                    `${baseName}.css`,
+                    new Blob([generateCssCode('hex')], { type: 'text/css' })
+                );
+                zip.file('palette-letter.docx', letterBlob);
+                zip.file('palette-statement.docx', statementBlob);
+                zip.file(
+                    `${baseName}.html`,
+                    new Blob([buildShowcaseHtml()], { type: 'text/html' })
+                );
+                zip.file(
+                    `${baseName}.svg`,
+                    new Blob([buildSvg()], { type: 'image/svg+xml' })
+                );
+
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                saveAs(zipBlob, buildFileName('zip'));
+            } catch (error) {
+                console.error('Error generating export bundle:', error);
+                alert('Error generating export bundle. Please try again.');
             } finally {
                 loadingOverlay.style.display = 'none';
                 loadingOverlayText.textContent = previousOverlayText;
@@ -3044,27 +3151,6 @@
             updateShowcaseHeader();
 
             return importedColors.length;
-        }
-
-        async function importFromJsonFile(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const previousOverlayText = loadingOverlayText.textContent;
-            loadingOverlayText.textContent = 'Importing JSON...';
-            loadingOverlay.style.display = 'flex';
-
-            try {
-                const text = await file.text();
-                importFromJSONText(text);
-            } catch (error) {
-                console.error('Error importing JSON file:', error);
-                alert('Error importing JSON file. Please make sure it matches the exported format.');
-            } finally {
-                loadingOverlay.style.display = 'none';
-                loadingOverlayText.textContent = previousOverlayText;
-                jsonFileInput.value = '';
-            }
         }
 
         // ============================================================
@@ -3222,11 +3308,8 @@
         clearAllBtn.addEventListener('click', clearAllColors);
         
         exportExcelBtn.addEventListener('click', exportToExcel);
-        importExcelBtn.addEventListener('click', () => excelFileInput.click());
-        excelFileInput.addEventListener('change', importFromExcel);
-
-        importJsonBtn.addEventListener('click', () => jsonFileInput.click());
-        jsonFileInput.addEventListener('change', importFromJsonFile);
+        importFileBtn.addEventListener('click', () => importFileInput.click());
+        importFileInput.addEventListener('change', importFromFile);
 
         // Live updates for the showcase heading/subtitle
         showcaseTitleInput.addEventListener('input', updateShowcaseHeader);
@@ -3255,6 +3338,7 @@
                     case 'docx': exportToDocx(); break;
                     case 'json': exportToJson(); break;
                     case 'svg': exportToSvg(); break;
+                    case 'all': exportAll(); break;
                 }
             });
         });
