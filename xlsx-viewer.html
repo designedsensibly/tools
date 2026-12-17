@@ -8,80 +8,84 @@
 <style>
   * { box-sizing: border-box; }
 
-  /* ---------- Theme variants (on <html data-theme="...">) ---------- */
+  /* ---------- Theme variants (on <html data-theme="...">) ----------
+     All UI colours are derived from a single hue: --main-hue.
+     Set it with ?hue=<number|colour word> or #hue=<number|colour word>. */
   :root {
-    --bg: #f4f6fa;
-    --panel: #ffffff;
-    --text: #161a21;
-    --muted: #6b7280;
-    --border: #d9dee8;
-    --accent: #2563eb;
-    --accent-contrast: #ffffff;
-    --head: #eef2f8;
-    --row-alt: #f8fafd;
-    --hover: #e7eefc;
-    --danger: #c62828;
-    --shadow: 0 1px 3px rgba(16, 24, 40, .08);
+    --main-hue: 240;
+
+    --bg: hsl(var(--main-hue) 25% 96%);
+    --panel: hsl(var(--main-hue) 15% 99.5%);
+    --text: hsl(var(--main-hue) 30% 10%);
+    --muted: hsl(var(--main-hue) 12% 45%);
+    --border: hsl(var(--main-hue) 18% 50%);
+    --accent: hsl(var(--main-hue) 72% 52%);
+    --accent-contrast: hsl(var(--main-hue) 70% 98%);
+    --head: hsl(var(--main-hue) 30% 94%);
+    --row-alt: hsl(var(--main-hue) 22% 98%);
+    --hover: hsl(var(--main-hue) 60% 92%);
+    --danger: hsl(0 65% 46%);
+    --shadow: 0 1px 3px hsl(var(--main-hue) 30% 30% / .10);
   }
 
-  /* darker dark theme */
+  /* dark theme */
   html[data-theme="dark"] {
-    --bg: #04060a;
-    --panel: #090d13;
-    --text: #dfe6ef;
-    --muted: #7f8da0;
-    --border: #1a222c;
-    --accent: #4d8dff;
-    --accent-contrast: #02060e;
-    --head: #0e141c;
-    --row-alt: #0b1017;
-    --hover: #17202b;
-    --danger: #ff7b72;
-    --shadow: 0 1px 3px rgba(0, 0, 0, .75);
+    --bg: hsl(var(--main-hue) 28% 4%);
+    --panel: hsl(var(--main-hue) 24% 3%);
+    --text: hsl(var(--main-hue) 20% 88%);
+    --muted: hsl(var(--main-hue) 12% 54%);
+    --border: hsl(var(--main-hue) 18% 50%);
+    --accent: hsl(var(--main-hue) 95% 64%);
+    --accent-contrast: hsl(var(--main-hue) 80% 5%);
+    --head: hsl(var(--main-hue) 22% 11%);
+    --row-alt: hsl(var(--main-hue) 24% 8%);
+    --hover: hsl(var(--main-hue) 26% 17%);
+    --danger: hsl(4 85% 72%);
+    --shadow: 0 1px 3px rgb(0 0 0 / .75);
   }
 
   html[data-theme="sepia"] {
-    --bg: #f4ecdc;
-    --panel: #fbf5e9;
-    --text: #43382a;
-    --muted: #8a7a63;
-    --border: #ddcfb4;
-    --accent: #a4692a;
-    --accent-contrast: #fff8ee;
-    --head: #efe3cc;
-    --row-alt: #f7efdf;
-    --hover: #ecdfc6;
-    --danger: #a8331f;
-    --shadow: 0 1px 3px rgba(90, 70, 40, .12);
+    --bg: hsl(var(--main-hue) 35% 92%);
+    --panel: hsl(var(--main-hue) 40% 96%);
+    --text: hsl(var(--main-hue) 40% 16%);
+    --muted: hsl(var(--main-hue) 20% 42%);
+    --border: hsl(var(--main-hue) 30% 82%);
+    --accent: hsl(var(--main-hue) 65% 42%);
+    --accent-contrast: hsl(var(--main-hue) 80% 98%);
+    --head: hsl(var(--main-hue) 35% 88%);
+    --row-alt: hsl(var(--main-hue) 38% 94%);
+    --hover: hsl(var(--main-hue) 45% 85%);
+    --danger: hsl(0 60% 42%);
+    --shadow: 0 1px 3px hsl(var(--main-hue) 30% 30% / .12);
   }
 
   html[data-theme="ocean"] {
-    --bg: #071a26;
-    --panel: #0c2635;
-    --text: #d8f1fb;
-    --muted: #7fb2c9;
-    --border: #154256;
-    --accent: #20c4d6;
-    --accent-contrast: #04212b;
-    --head: #10303f;
-    --row-alt: #0e2a39;
-    --hover: #14475c;
-    --danger: #ff8a80;
-    --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+    --bg: hsl(var(--main-hue) 60% 8%);
+    --panel: hsl(var(--main-hue) 55% 12%);
+    --text: hsl(var(--main-hue) 60% 90%);
+    --muted: hsl(var(--main-hue) 35% 60%);
+    --border: hsl(var(--main-hue) 45% 20%);
+    --accent: hsl(var(--main-hue) 75% 55%);
+    --accent-contrast: hsl(var(--main-hue) 80% 8%);
+    --head: hsl(var(--main-hue) 50% 16%);
+    --row-alt: hsl(var(--main-hue) 52% 14%);
+    --hover: hsl(var(--main-hue) 55% 24%);
+    --danger: hsl(4 90% 72%);
+    --shadow: 0 1px 3px rgb(0 0 0 / .5);
   }
 
   html[data-theme="contrast"] {
-    --bg: #000000;
-    --panel: #000000;
-    --text: #ffffff;
-    --muted: #ffd400;
-    --border: #ffffff;
-    --accent: #ffd400;
-    --accent-contrast: #000000;
-    --head: #101010;
-    --row-alt: #0a0a0a;
-    --hover: #232323;
-    --danger: #ff5555;
+    --bg: hsl(0 0% 0%);
+    --panel: hsl(0 0% 0%);
+    --text: hsl(0 0% 100%);
+    --muted: hsl(var(--main-hue) 100% 62%);
+    --border: hsl(0 0% 100%);
+    --accent: hsl(var(--main-hue) 100% 60%);
+    --accent-contrast: hsl(0 0% 0%);
+    --head: hsl(0 0% 6%);
+    --row-alt: hsl(0 0% 4%);
+    --hover: hsl(0 0% 14%);
+    --danger: hsl(0 100% 70%);
     --shadow: none;
   }
 
@@ -135,7 +139,7 @@
     min-width: 260px;
   }
 
-  input[type="text"], select, .btn {
+  input[type="text"], input[type="search"], select, .btn {
     font: inherit;
     border-radius: 8px;
     border: 1px solid var(--border);
@@ -151,7 +155,7 @@
     min-width: 160px;
   }
 
-  input[type="text"]:focus, select:focus {
+  input[type="text"]:focus, input[type="search"]:focus, select:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
   }
@@ -167,6 +171,14 @@
   }
   .btn:hover { filter: brightness(1.08); }
   .btn:active { transform: translateY(1px); }
+
+  .btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    filter: none;
+    transform: none;
+  }
+  .btn.ghost:disabled:hover { background: transparent; }
 
   .btn.ghost {
     background: transparent;
@@ -246,6 +258,25 @@
     padding: 6px 0;
   }
 
+  /* ---------- Search box ---------- */
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  #searchInput {
+    width: 190px;
+    min-width: 90px;
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  #searchCol {
+    max-width: 160px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
   body:not(.has-file) #summarizeBtn,
   body:not(.has-file) #openBtn { display: none; }
 
@@ -260,8 +291,7 @@
   table {
     border-collapse: separate;
     border-spacing: 0;
-    width: max-content;
-    min-width: 100%;
+    table-layout: fixed;   /* explicit column widths (resizable) */
     font-size: 13px;
   }
 
@@ -271,7 +301,6 @@
     vertical-align: top;
     border-bottom: 1px solid var(--border);
     border-right: 1px solid var(--border);
-    max-width: 340px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -298,6 +327,22 @@
     opacity: .95;
   }
 
+  /* column resize handle */
+  .col-resize {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 9px;
+    height: 100%;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 5;
+    background: transparent;
+  }
+  .col-resize:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  body.resizing { cursor: col-resize; user-select: none; }
+  body.resizing * { cursor: col-resize !important; }
+
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
   tbody tr:nth-child(even) { background: var(--row-alt); }
@@ -308,7 +353,6 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    width: 1%;
     text-align: right;
     color: var(--muted);
     background: var(--panel);
@@ -345,9 +389,11 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    transition: color .2s ease;
   }
   .statusbar.err { color: var(--danger); font-weight: 600; }
   .statusbar.ok { color: var(--text); }
+  .statusbar.hidden { display: none; }
 
   /* ---------- Summarize modal ---------- */
   .modal-backdrop {
@@ -390,6 +436,24 @@
     overflow: auto;
   }
 
+  /* Row-detail pagination */
+  .row-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .row-pos {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    min-width: 52px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
   .sum-pick {
     display: flex;
     align-items: center;
@@ -424,6 +488,56 @@
   .sum-table th { color: var(--muted); font-weight: 500; width: 40%; }
   .sum-table td { font-variant-numeric: tabular-nums; }
 
+  /* ---------- Row details modal ---------- */
+  .row-detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .row-detail-table th, .row-detail-table td {
+    border: none;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 8px;
+    text-align: left;
+    vertical-align: top;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .row-detail-table tr:last-child th, .row-detail-table tr:last-child td { border-bottom: none; }
+  .row-detail-table th {
+    color: var(--muted);
+    font-weight: 500;
+    width: 32%;
+  }
+  .row-detail-table td {
+    font-variant-numeric: tabular-nums;
+  }
+  .row-detail-table a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  /* Fixed-size image placeholder: reserves space before the image loads
+     so the modal layout never shifts. */
+  .thumb-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 140px;
+    height: 100px;
+    margin-top: 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--row-alt);
+    overflow: hidden;
+  }
+  .thumb-wrap img {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    object-fit: contain;
+  }
+
   /* ---------- Drag & drop overlay ---------- */
   body.dragging::after {
     content: "Drop spreadsheet to load";
@@ -445,6 +559,9 @@
     .brand { font-size: 13px; }
     #urlInput { flex-basis: 100%; max-width: none; }
     .menubar { flex-wrap: wrap; padding-bottom: 6px; }
+    .menubar-right { flex-wrap: wrap; }
+    #searchInput { width: 130px; }
+    #searchCol { max-width: 110px; }
   }
 </style>
 </head>
@@ -467,10 +584,23 @@
 <div class="menubar">
   <nav id="tabs" class="tabs"></nav>
   <div class="menubar-right">
+    <div class="search-box">
+      <input id="searchInput" type="search" spellcheck="false" autocomplete="off"
+             placeholder="Search…" title="Filter rows (case-insensitive)" disabled>
+      <select id="searchCol" title="Column to search" disabled>
+        <option value="-1">All columns</option>
+      </select>
+    </div>
     <button id="summarizeBtn" class="btn ghost small" type="button"
             title="Summarize a column">Σ Summarize</button>
     <button id="openBtn" class="btn ghost small" type="button"
             title="Show the file bar">Open</button>
+    <button id="downloadBtn" class="btn ghost small" type="button"
+            style="display:none"
+            title="Download the original file">Download</button>
+    <button id="copyLinkBtn" class="btn ghost small" type="button"
+            style="display:none"
+            title="Copy a shareable link to this file">Copy link</button>
     <select id="themeSelect" title="Theme">
       <option value="light">☀ Light</option>
       <option value="dark">☾ Dark</option>
@@ -484,6 +614,7 @@
 <main id="tableWrap" class="table-wrap"></main>
 <footer id="status" class="statusbar">Ready.</footer>
 
+<!-- Summarize modal -->
 <div id="modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
      aria-labelledby="modalTitle">
   <div class="modal">
@@ -502,6 +633,26 @@
   </div>
 </div>
 
+<!-- Row details modal -->
+<div id="rowModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+     aria-labelledby="rowModalTitle">
+  <div class="modal" style="max-width: 760px;">
+    <div class="modal-head">
+      <span id="rowModalTitle">Row details</span>
+      <div class="row-nav">
+        <button type="button" id="rowPrevBtn" class="btn ghost small"
+                title="Previous row" disabled>◀ Prev</button>
+        <span id="rowPos" class="row-pos"></span>
+        <button type="button" id="rowNextBtn" class="btn ghost small"
+                title="Next row" disabled>Next ▶</button>
+        <button type="button" id="rowModalClose" class="btn ghost small"
+                title="Close">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="rowModalBody"></div>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
@@ -511,11 +662,31 @@
      ============================================================ */
   const MAX_ROWS = 10000;                 // render cap for huge sheets
   const THEMES = ['light', 'dark', 'sepia', 'ocean', 'contrast'];
+  const MIN_COL_W = 40;
+  const MAX_COL_W = 1600;
+  const DEFAULT_HUE = 240;
+  const STATUS_CLEAR_MS = 5000;           // "Loaded …" message lifetime
   const XLSX_SOURCES = [
     'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
     'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js',
     'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
   ];
+
+  /* Colour words accepted by ?hue= / #hue= */
+  const HUE_WORDS = {
+    red: 0, crimson: 348, maroon: 0, firebrick: 0, tomato: 9, coral: 16,
+    salmon: 5, orange: 30, darkorange: 28, orangered: 16, amber: 45,
+    gold: 50, yellow: 55, olive: 60, lime: 90, limegreen: 120, green: 120,
+    forestgreen: 120, darkgreen: 120, seagreen: 145, springgreen: 150,
+    mint: 155, emerald: 150, teal: 180, turquoise: 174, cyan: 180, aqua: 180,
+    sky: 200, skyblue: 197, dodgerblue: 210, deepskyblue: 195, azure: 210,
+    aliceblue: 208, blue: 220, royalblue: 225, steelblue: 207, navy: 240,
+    indigo: 240, midnightblue: 240, slateblue: 248, periwinkle: 240,
+    violet: 270, purple: 285, darkviolet: 285, blueviolet: 271,
+    magenta: 300, fuchsia: 300, orchid: 302, pink: 330, hotpink: 330,
+    deeppink: 328, rose: 350, brown: 30, sienna: 25, chocolate: 28,
+    tan: 35, beige: 45
+  };
 
   /* ============================================================
      DOM
@@ -531,17 +702,42 @@
     theme:           $('#themeSelect'),
     summarizeBtn:    $('#summarizeBtn'),
     openBtn:         $('#openBtn'),
+    downloadBtn:     $('#downloadBtn'),
+    copyLinkBtn:     $('#copyLinkBtn'),
     modal:           $('#modal'),
     modalClose:      $('#modalClose'),
     summarizeCol:    $('#summarizeCol'),
-    summarizeResult: $('#summarizeResult')
+    summarizeResult: $('#summarizeResult'),
+    search:          $('#searchInput'),
+    searchCol:       $('#searchCol'),
+    rowModal:        $('#rowModal'),
+    rowModalClose:   $('#rowModalClose'),
+    rowModalBody:    $('#rowModalBody'),
+    rowModalTitle:   $('#rowModalTitle'),
+    rowPrevBtn:      $('#rowPrevBtn'),
+    rowNextBtn:      $('#rowNextBtn'),
+    rowPos:          $('#rowPos')
   };
 
   /* ============================================================
      State
      ============================================================ */
-  let sheets = [];   // [{ name, header[], rows[][], total, sortCol, sortDir }]
+  // [{ name, header[], rows[][], total, sortCol, sortDir, query, searchCol, widths[], idxWidth }]
+  let sheets = [];
   let active = 0;
+  let statusTimer = null;
+
+  // Source tracking (for Download / Copy link)
+  let sourceUrl = '';            // absolute URL when loaded from a URL, else ''
+  let currentFileBytes = null;   // ArrayBuffer of the loaded file
+  let currentFileName = '';      // suggested filename for download
+
+  // Current rendered view (filtered + sorted, limited to MAX_ROWS)
+  let currentView = [];          // [{ r, i }]
+
+  // Row-modal pagination
+  let rowModalSheet = null;
+  let rowModalPos = -1;          // position within currentView
 
   /* ============================================================
      Small helpers
@@ -567,9 +763,177 @@
     return n.toLocaleString(undefined, { maximumFractionDigits: 6 });
   }
 
-  function setStatus(msg, kind) {
+  function setStatus(msg, kind, autoClearMs) {
+    if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
     el.status.textContent = msg;
     el.status.className = 'statusbar' + (kind ? ' ' + kind : '');
+
+    if (autoClearMs && autoClearMs > 0) {
+      const token = msg;
+      statusTimer = setTimeout(() => {
+        statusTimer = null;
+        if (el.status.textContent === token) {
+          el.status.textContent = '';
+          el.status.className = 'statusbar hidden';
+        }
+      }, autoClearMs);
+    }
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  /* ============================================================
+     Hue parsing / applying
+     ============================================================ */
+  function parseHueValue(raw) {
+    if (raw === null || raw === undefined) return null;
+    let s = String(raw).trim().toLowerCase();
+    if (!s) return null;
+
+    // numeric (e.g. 240, -30, 240.5)
+    if (/^[-+]?\d+(\.\d+)?$/.test(s)) {
+      let n = parseFloat(s);
+      if (!isFinite(n)) return null;
+      return ((n % 360) + 360) % 360;
+    }
+
+    // colour word (allow spaces, dashes, underscores)
+    const compact = s.replace(/[\s_-]+/g, '');
+    if (HUE_WORDS[compact] !== undefined) return HUE_WORDS[compact];
+
+    const spaced = s.replace(/[\s_-]+/g, ' ');
+    if (HUE_WORDS[spaced] !== undefined) return HUE_WORDS[spaced];
+
+    return null;
+  }
+
+  function hueFromLocation() {
+    // ?hue=… takes precedence
+    try {
+      const qs = new URLSearchParams(location.search);
+      const qv = qs.get('hue');
+      if (qv !== null) {
+        const h = parseHueValue(qv);
+        if (h !== null) return h;
+      }
+    } catch (e) { /* ignore */ }
+
+    // #hue=… (key/value hash)
+    const h = location.hash.replace(/^#/, '');
+    if (!h) return null;
+    if (/^(https?:\/\/|\/\/|\/|\.\.?\/)/i.test(h)) return null;   // raw file URL
+
+    try {
+      const hp = new URLSearchParams(h);
+      const hv = hp.get('hue');
+      if (hv !== null) {
+        const n = parseHueValue(hv);
+        if (n !== null) return n;
+      }
+    } catch (e) { /* ignore */ }
+
+    return null;
+  }
+
+  function applyHue(h) {
+    if (typeof h !== 'number' || !isFinite(h)) return;
+    const n = Math.round(((h % 360) + 360) % 360);
+    document.documentElement.style.setProperty('--main-hue', String(n));
+  }
+
+  /* ============================================================
+     Linkify helpers
+     ============================================================ */
+  const URL_SRC = 'https?:\\/\\/[^\\s<>"\']+|www\\.[^\\s<>"\']+';
+  const EMAIL_SRC = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}';
+  const PHONE_SRC = '[+(]?\\d[\\d\\s().-]{5,}\\d';
+  const LINK_RE = new RegExp('(' + URL_SRC + ')|(' + EMAIL_SRC + ')|(' + PHONE_SRC + ')', 'gi');
+
+  function isImageUrl(url) {
+    const clean = String(url).split(/[?#]/)[0];
+    return /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i.test(clean);
+  }
+
+  function trimUrlPunctuation(url) {
+    let trailing = '';
+    const pairs = { ')': '(', ']': '[', '}': '{' };
+    while (url.length) {
+      const last = url[url.length - 1];
+      if ('.,;:!?'.includes(last)) {
+        trailing = last + trailing;
+        url = url.slice(0, -1);
+      } else if (pairs[last]) {
+        const open = pairs[last];
+        const closeCount = (url.match(new RegExp('\\' + last, 'g')) || []).length;
+        const openCount = (url.match(new RegExp('\\' + open, 'g')) || []).length;
+        if (closeCount > openCount) {
+          trailing = last + trailing;
+          url = url.slice(0, -1);
+        } else {
+          break;
+        }
+      } else {
+        break;
+      }
+    }
+    return { url, trailing };
+  }
+
+  function linkify(text) {
+    if (typeof text !== 'string') return esc(fmt(text));
+    if (!text) return '';
+
+    let result = '';
+    let lastIndex = 0;
+    let m;
+    LINK_RE.lastIndex = 0;
+
+    while ((m = LINK_RE.exec(text)) !== null) {
+      const match = m[0];
+      const index = m.index;
+
+      result += esc(text.slice(lastIndex, index));
+
+      if (m[1]) {
+        // URL
+        const trimmed = trimUrlPunctuation(match);
+        const url = trimmed.url;
+        const trailing = trimmed.trailing;
+        const href = /^www\./i.test(url) ? 'http://' + url : url;
+
+        result += '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(url) + '</a>';
+        result += esc(trailing);
+
+        // Image preview: fixed-size box reserved up-front so nothing shifts
+        if (isImageUrl(url)) {
+          result += '<span class="thumb-wrap"><img src="' + esc(url) + '" alt=""></span>';
+        }
+      } else if (m[2]) {
+        // Email
+        const email = match;
+        result += '<a href="mailto:' + esc(email) + '">' + esc(email) + '</a>';
+      } else if (m[3]) {
+        // Phone candidate
+        const phone = match;
+        const digits = phone.replace(/\D/g, '');
+        const hasSep = /[\s().-]/.test(phone);
+        const startsPlus = phone.trim().startsWith('+');
+        const startsParen = phone.trim().startsWith('(');
+        const isDate = /^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(phone.trim());
+        if (digits.length >= 7 && digits.length <= 15 && !isDate &&
+            (startsPlus || startsParen || hasSep || digits.length >= 10)) {
+          result += '<a href="tel:' + esc(digits) + '">' + esc(phone) + '</a>';
+        } else {
+          result += esc(phone);
+        }
+      }
+
+      lastIndex = index + match.length;
+    }
+
+    result += esc(text.slice(lastIndex));
+    return result;
   }
 
   /* ============================================================
@@ -590,6 +954,28 @@
         ? 'dark' : 'light';
     }
     applyTheme(t);
+  }
+
+  /* ============================================================
+     Document title
+     ============================================================ */
+  function setDocTitle(name) {
+    document.title = (name && String(name).trim()) ? String(name).trim() : 'XLSX Viewer';
+  }
+
+  // Strip the path (and any query/hash) leaving just the file name.
+  function nameFromUrl(rawUrl) {
+    const url = String(rawUrl || '').trim();
+    if (!url) return '';
+    try {
+      const u = new URL(url, location.href);
+      const seg = u.pathname.substring(u.pathname.lastIndexOf('/') + 1);
+      return decodeURIComponent(seg);
+    } catch (e) {
+      const clean = url.split(/[?#]/)[0];
+      const seg = clean.substring(clean.lastIndexOf('/') + 1);
+      try { return decodeURIComponent(seg); } catch (err) { return seg; }
+    }
   }
 
   /* ============================================================
@@ -615,6 +1001,34 @@
       } catch (e) { /* try next mirror */ }
     }
     throw new Error('Could not load the XLSX parser library (are you offline?).');
+  }
+
+  /* ============================================================
+     Column widths
+     ============================================================ */
+  function initWidths(sheet) {
+    const n = sheet.header.length;
+    const widths = new Array(n);
+    const limit = Math.min(sheet.rows.length, 300);
+
+    for (let c = 0; c < n; c++) {
+      let maxLen = String(fmt(sheet.header[c])).length;
+      for (let i = 0; i < limit; i++) {
+        const t = fmt(sheet.rows[i][c]);
+        if (t.length > maxLen) maxLen = t.length;
+      }
+      widths[c] = clamp(Math.round(maxLen * 7.6 + 26), 64, 340);
+    }
+    sheet.widths = widths;
+
+    const idxChars = String(Math.max(1, sheet.rows.length)).length;
+    sheet.idxWidth = clamp(Math.round(idxChars * 8 + 24), 46, 120);
+  }
+
+  function totalWidth(s) {
+    let t = s.idxWidth || 48;
+    for (let c = 0; c < s.widths.length; c++) t += s.widths[c];
+    return t;
   }
 
   /* ============================================================
@@ -656,14 +1070,20 @@
           : v;
       }
 
-      out.push({
+      const sheet = {
         name: name,
         header: header,
         rows: rows,
         total: rows.length,
         sortCol: null,        // null = unsorted, -1 = index column, >=0 = data column
-        sortDir: 1
-      });
+        sortDir: 1,
+        query: '',            // search text (per sheet)
+        searchCol: -1,        // -1 = all columns
+        widths: [],
+        idxWidth: 48
+      };
+      initWidths(sheet);
+      out.push(sheet);
     }
 
     if (!out.length) throw new Error('The workbook contains no sheets.');
@@ -710,10 +1130,47 @@
   }
 
   /* ============================================================
+     Search / filtering
+     ============================================================ */
+  function rowMatches(s, row, q, sc, nCols) {
+    if (!q) return true;
+    if (sc >= 0 && sc < nCols) {
+      return fmt(row[sc]).toLowerCase().indexOf(q) !== -1;
+    }
+    for (let c = 0; c < nCols; c++) {
+      if (fmt(row[c]).toLowerCase().indexOf(q) !== -1) return true;
+    }
+    return false;
+  }
+
+  function syncSearchControls() {
+    if (!sheets.length) {
+      el.search.value = '';
+      el.search.disabled = true;
+      el.searchCol.disabled = true;
+      el.searchCol.innerHTML = '<option value="-1">All columns</option>';
+      return;
+    }
+
+    const s = sheets[active];
+    el.search.disabled = false;
+    el.searchCol.disabled = false;
+
+    const opts = ['<option value="-1">All columns</option>'];
+    for (let c = 0; c < s.header.length; c++) {
+      opts.push('<option value="' + c + '">' + esc(fmt(s.header[c])) + '</option>');
+    }
+    el.searchCol.innerHTML = opts.join('');
+    el.searchCol.value = String(typeof s.searchCol === 'number' ? s.searchCol : -1);
+    el.search.value = s.query || '';
+  }
+
+  /* ============================================================
      Rendering
      ============================================================ */
   function render() {
     renderTabs();
+    syncSearchControls();
     renderTable();
   }
 
@@ -731,6 +1188,7 @@
 
   function renderTable() {
     const wrap = el.tableWrap;
+    currentView = [];
 
     if (!sheets.length) {
       wrap.innerHTML = '<div class="empty">No workbook loaded.<br>' +
@@ -746,25 +1204,43 @@
       return;
     }
 
-    // Pair each row with its original index so sorting is stable & row numbers are kept
-    const items = s.rows.map((r, i) => ({ r: r, i: i }));
+    if (!s.widths || s.widths.length !== nCols) initWidths(s);
+
+    // ----- filter -----
+    const rawQuery = (s.query || '').trim();
+    const q = rawQuery.toLowerCase();
+    const sc = (typeof s.searchCol === 'number') ? s.searchCol : -1;
+
+    const items = [];
+    for (let i = 0; i < s.rows.length; i++) {
+      const r = s.rows[i];
+      if (!rowMatches(s, r, q, sc, nCols)) continue;
+      items.push({ r: r, i: i });
+    }
+    const matched = items.length;
+
+    // ----- sort -----
     if (s.sortCol !== null) items.sort(makeComparator(s));
 
     const total = items.length;
     const shown = total > MAX_ROWS ? items.slice(0, MAX_ROWS) : items;
+    currentView = shown;
 
     const parts = [];
+    const tableW = totalWidth(s);
 
     // ----- header -----
     const idxSorted = (s.sortCol === -1);
     const idxArrow = idxSorted ? (s.sortDir > 0 ? '▲' : '▼') : '';
     const idxAria = idxSorted ? (s.sortDir > 0 ? 'ascending' : 'descending') : 'none';
 
-    parts.push('<table><thead><tr>');
+    parts.push('<table style="width:' + tableW + 'px"><thead><tr>');
     parts.push(
       '<th class="idx' + (idxSorted ? ' sorted' : '') + '" data-col="-1"' +
+      ' style="width:' + s.idxWidth + 'px"' +
       ' aria-sort="' + idxAria + '" title="Sort by original row number">#' +
-      '<span class="arrow">' + idxArrow + '</span></th>'
+      '<span class="arrow">' + idxArrow + '</span>' +
+      '<span class="col-resize" data-resize="1"></span></th>'
     );
 
     for (let c = 0; c < nCols; c++) {
@@ -773,9 +1249,11 @@
       const aria = sorted ? (s.sortDir > 0 ? 'ascending' : 'descending') : 'none';
       parts.push(
         '<th data-col="' + c + '" class="' + (sorted ? 'sorted' : '') +
+        '" style="width:' + s.widths[c] + 'px"' +
         '" aria-sort="' + aria + '" title="' + esc(fmt(s.header[c])) + '">' +
           esc(fmt(s.header[c])) +
           '<span class="arrow">' + arrow + '</span>' +
+          '<span class="col-resize" data-resize="1"></span>' +
         '</th>'
       );
     }
@@ -784,7 +1262,7 @@
     // ----- body -----
     for (let k = 0; k < shown.length; k++) {
       const it = shown[k];
-      parts.push('<tr>');
+      parts.push('<tr data-i="' + it.i + '">');
       parts.push('<td class="idx">' + (it.i + 1) + '</td>');
       for (let c = 0; c < nCols; c++) {
         const v = it.r[c];
@@ -797,11 +1275,156 @@
     parts.push('</tbody></table>');
     wrap.innerHTML = parts.join('');
 
-    if (total > MAX_ROWS) {
-      wrap.insertAdjacentHTML('beforeend',
-        '<div class="note">Showing the first ' + MAX_ROWS.toLocaleString() +
-        ' of ' + total.toLocaleString() + ' rows (display limit).</div>');
+    // ----- footer notes (filter / display limit) -----
+    const notes = [];
+    if (q) {
+      if (matched === 0) {
+        notes.push('No rows match “' + rawQuery + '”' +
+          (sc >= 0 ? ' in column “' + fmt(s.header[sc]) + '”' : '') + '.');
+      } else {
+        notes.push(matched.toLocaleString() + ' of ' + s.rows.length.toLocaleString() +
+          ' rows match “' + rawQuery + '”' +
+          (sc >= 0 ? ' in column “' + fmt(s.header[sc]) + '”' : '') + '.');
+      }
     }
+    if (total > MAX_ROWS) {
+      notes.push('Showing the first ' + MAX_ROWS.toLocaleString() +
+        ' of ' + total.toLocaleString() + ' rows (display limit).');
+    }
+    if (notes.length) {
+      wrap.insertAdjacentHTML('beforeend',
+        '<div class="note">' + esc(notes.join(' ')) + '</div>');
+    }
+  }
+
+  /* ============================================================
+     Row details modal (with pagination)
+     ============================================================ */
+  function buildRowDetailHtml(sheet, rowIndex) {
+    const row = sheet.rows[rowIndex];
+    const nCols = sheet.header.length;
+    const parts = ['<table class="row-detail-table"><tbody>'];
+
+    for (let c = 0; c < nCols; c++) {
+      const header = fmt(sheet.header[c]);
+      const v = row[c];
+      let html;
+      if (v === null || v === undefined || v === '') {
+        html = '';
+      } else if (typeof v === 'string') {
+        html = linkify(v);
+      } else {
+        html = esc(fmt(v));
+      }
+      parts.push('<tr><th>' + esc(header) + '</th><td>' + html + '</td></tr>');
+    }
+
+    parts.push('</tbody></table>');
+    return parts.join('');
+  }
+
+  function renderRowModal() {
+    if (!rowModalSheet || rowModalPos < 0 || rowModalPos >= currentView.length) return;
+
+    const rowIndex = currentView[rowModalPos].i;
+    const row = rowModalSheet.rows[rowIndex];
+    if (!row) return;
+
+    el.rowModalBody.innerHTML = buildRowDetailHtml(rowModalSheet, rowIndex);
+
+    // Remove the fixed-size image boxes if their image fails to load.
+    el.rowModalBody.querySelectorAll('.thumb-wrap img').forEach((img) => {
+      const fail = () => {
+        const wrap = img.closest('.thumb-wrap');
+        if (wrap) wrap.remove();
+      };
+      img.addEventListener('error', fail);
+      if (img.complete && img.naturalWidth === 0) fail();
+    });
+
+    el.rowModalTitle.textContent = 'Row ' + (rowIndex + 1);
+    el.rowPos.textContent = (rowModalPos + 1) + ' / ' + currentView.length;
+    el.rowPrevBtn.disabled = (rowModalPos <= 0);
+    el.rowNextBtn.disabled = (rowModalPos >= currentView.length - 1);
+  }
+
+  function openRowModal(sheet, rowIndex) {
+    if (!sheet.rows[rowIndex]) return;
+
+    closeModal(); // close summarize if open
+
+    // Find the row's position within the currently displayed list.
+    let pos = -1;
+    for (let k = 0; k < currentView.length; k++) {
+      if (currentView[k].i === rowIndex) { pos = k; break; }
+    }
+    if (pos < 0) return;
+
+    rowModalSheet = sheet;
+    rowModalPos = pos;
+    renderRowModal();
+    el.rowModal.classList.remove('hidden');
+  }
+
+  function closeRowModal() {
+    el.rowModal.classList.add('hidden');
+    rowModalPos = -1;
+    rowModalSheet = null;
+  }
+
+  /* ============================================================
+     Column resizing
+     ============================================================ */
+  let resizing = null;
+  let suppressClickUntil = 0;
+
+  function onPointerDown(e) {
+    const handle = e.target.closest('.col-resize');
+    if (!handle || !sheets.length) return;
+
+    const th = handle.closest('th[data-col]');
+    if (!th) return;
+
+    const s = sheets[active];
+    const col = Number(th.dataset.col);
+    const startW = (col === -1) ? s.idxWidth : s.widths[col];
+    if (typeof startW !== 'number') return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    resizing = {
+      s: s,
+      col: col,
+      startX: e.clientX,
+      startW: startW,
+      th: th,
+      table: th.closest('table'),
+      moved: false
+    };
+    document.body.classList.add('resizing');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  }
+
+  function onPointerMove(e) {
+    if (!resizing) return;
+    const dx = e.clientX - resizing.startX;
+    if (Math.abs(dx) > 0) resizing.moved = true;
+
+    const w = clamp(Math.round(resizing.startW + dx), MIN_COL_W, MAX_COL_W);
+
+    if (resizing.col === -1) resizing.s.idxWidth = w;
+    else resizing.s.widths[resizing.col] = w;
+
+    resizing.th.style.width = w + 'px';
+    if (resizing.table) resizing.table.style.width = totalWidth(resizing.s) + 'px';
+  }
+
+  function onPointerUp() {
+    if (!resizing) return;
+    resizing = null;
+    document.body.classList.remove('resizing');
+    suppressClickUntil = Date.now() + 300;
   }
 
   /* ============================================================
@@ -987,6 +1610,8 @@
       return;
     }
 
+    closeRowModal(); // close row details if open
+
     el.summarizeCol.innerHTML = s.header.map((h, i) =>
       '<option value="' + i + '">' + esc(fmt(h)) + '</option>'
     ).join('');
@@ -998,6 +1623,95 @@
 
   function closeModal() {
     el.modal.classList.add('hidden');
+  }
+
+  /* ============================================================
+     Download / Copy link
+     ============================================================ */
+  function syncUrlButtons() {
+    const show = !!sourceUrl;
+    if (el.downloadBtn) el.downloadBtn.style.display = show ? '' : 'none';
+    if (el.copyLinkBtn) el.copyLinkBtn.style.display = show ? '' : 'none';
+  }
+
+  function mimeForName(name) {
+    const ext = String(name || '').toLowerCase().split('.').pop();
+    const map = {
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+      xlsb: 'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
+      xls:  'application/vnd.ms-excel',
+      csv:  'text/csv',
+      ods:  'application/vnd.oasis.opendocument.spreadsheet',
+      txt:  'text/plain'
+    };
+    return map[ext] || 'application/octet-stream';
+  }
+
+  function downloadFile() {
+    if (!currentFileBytes || !sourceUrl) {
+      setStatus('Download is only available for files loaded from a URL.', 'err');
+      return;
+    }
+    const name = currentFileName || nameFromUrl(sourceUrl) || 'download.xlsx';
+    const blob = new Blob([currentFileBytes], { type: mimeForName(name) });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setStatus('Downloading ' + name + ' …', 'ok', 2500);
+  }
+
+  function flashButton(btn, text) {
+    if (!btn) return;
+    if (!btn._origText) btn._origText = btn.textContent.trim();
+    btn.textContent = text;
+    clearTimeout(btn._flashTimer);
+    btn._flashTimer = setTimeout(() => {
+      btn.textContent = btn._origText;
+    }, 1500);
+  }
+
+  function fallbackCopy(text, onSuccess) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) onSuccess();
+      else setStatus('Could not copy to clipboard.', 'err');
+    } catch (e) {
+      setStatus('Could not copy to clipboard: ' + e.message, 'err');
+    }
+  }
+
+  function copyLink() {
+    if (!sourceUrl) {
+      setStatus('Copy link is only available for files loaded from a URL.', 'err');
+      return;
+    }
+    const base = location.href.split('#')[0];
+    const link = base + '#url=' + encodeURIComponent(sourceUrl);
+
+    const onCopied = () => flashButton(el.copyLinkBtn, 'Copied!');
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(onCopied).catch(() => {
+        fallbackCopy(link, onCopied);
+      });
+    } else {
+      fallbackCopy(link, onCopied);
+    }
   }
 
   /* ============================================================
@@ -1013,7 +1727,7 @@
     el.openBtn.title = shown ? 'Hide the file bar' : 'Show the file bar';
   }
 
-  function loadArrayBuffer(buf, label) {
+  function loadArrayBuffer(buf, label, titleName, fromUrl) {
     if (!window.XLSX) {
       setStatus('The parser library is not ready yet — please try again in a moment.', 'err');
       return;
@@ -1025,14 +1739,28 @@
     try {
       parseWorkbook(buf);
 
+      // Remember the source so Download / Copy link can work.
+      sourceUrl = fromUrl || '';
+      currentFileBytes = buf;
+      currentFileName = titleName || nameFromUrl(label) || 'download.xlsx';
+      syncUrlButtons();
+
       // Hide the file bar now that a workbook is open
       document.body.classList.remove('show-topbar');
       setHasFile(true);
       syncOpenBtn();
 
+      // Close any open modals
+      closeModal();
+      closeRowModal();
+
+      // Use the file name as the page title
+      setDocTitle(titleName || nameFromUrl(label) || label);
+
       const rows = sheets.reduce((a, s) => a + s.total, 0);
       setStatus('Loaded ' + label + ' — ' + sheets.length + ' sheet' +
-        (sheets.length === 1 ? '' : 's') + ', ' + rows.toLocaleString() + ' rows.', 'ok');
+        (sheets.length === 1 ? '' : 's') + ', ' + rows.toLocaleString() + ' rows.',
+        'ok', STATUS_CLEAR_MS);
     } catch (err) {
       console.error(err);
       setStatus('Could not parse “' + label + '”: ' + err.message, 'err');
@@ -1043,7 +1771,7 @@
     setStatus('Reading ' + file.name + ' …');
     try {
       const buf = await file.arrayBuffer();
-      loadArrayBuffer(buf, file.name);
+      loadArrayBuffer(buf, file.name, file.name, '');
     } catch (err) {
       setStatus('Could not read the file: ' + err.message, 'err');
     }
@@ -1053,17 +1781,20 @@
     const url = (rawUrl || '').trim();
     if (!url) { setStatus('Please enter a URL first.', 'err'); return; }
 
+    let absUrl = url;
+    try { absUrl = new URL(url, location.href).href; } catch (e) { /* keep raw */ }
+
     setStatus('Loading ' + url + ' …');
     try {
       const res = await fetch(url, { credentials: 'omit' });
       if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.statusText);
       const buf = await res.arrayBuffer();
 
-      loadArrayBuffer(buf, url);
+      loadArrayBuffer(buf, url, nameFromUrl(url), absUrl);
       el.url.value = url;
 
       // Keep the URL in the hash so a reload restores the same workbook
-      try { history.replaceState(null, '', '#url=' + encodeURIComponent(url)); } catch (e) { /* ignore */ }
+      try { history.replaceState(null, '', '#url=' + encodeURIComponent(absUrl)); } catch (e) { /* ignore */ }
     } catch (err) {
       setStatus('Failed to load “' + url + '”: ' + err.message +
         ' — the server must send CORS headers (Access-Control-Allow-Origin).', 'err');
@@ -1095,8 +1826,11 @@
       if (v) return v;
     }
 
-    // Percent-encoded bare URL
-    try { return decodeURIComponent(h); } catch (e) { return h; }
+    // Percent-encoded bare URL — only if the hash isn't a key=value list
+    if (h.indexOf('=') === -1) {
+      try { return decodeURIComponent(h); } catch (e) { return h; }
+    }
+    return null;
   }
 
   /* ============================================================
@@ -1127,6 +1861,38 @@
       if (document.body.classList.contains('show-topbar')) el.url.focus();
     });
 
+    // Download / Copy link
+    el.downloadBtn.addEventListener('click', downloadFile);
+    el.copyLinkBtn.addEventListener('click', copyLink);
+
+    // ----- Search -----
+    let searchTimer = null;
+    el.search.addEventListener('input', () => {
+      if (!sheets.length) return;
+      const s = sheets[active];
+      s.query = el.search.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderTable, 110);
+    });
+
+    el.search.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && el.search.value) {
+        e.preventDefault();
+        el.search.value = '';
+        if (sheets.length) {
+          sheets[active].query = '';
+          renderTable();
+        }
+      }
+    });
+
+    el.searchCol.addEventListener('change', () => {
+      if (!sheets.length) return;
+      const s = sheets[active];
+      s.searchCol = Number(el.searchCol.value);
+      renderTable();
+    });
+
     // Summarize
     el.summarizeBtn.addEventListener('click', openSummarizeModal);
     el.modalClose.addEventListener('click', closeModal);
@@ -1136,8 +1902,30 @@
       if (e.target === el.modal) closeModal();
     });
 
+    // Row details modal + pagination
+    el.rowModalClose.addEventListener('click', closeRowModal);
+    el.rowModal.addEventListener('click', (e) => {
+      if (e.target === el.rowModal) closeRowModal();
+    });
+
+    el.rowPrevBtn.addEventListener('click', () => {
+      if (rowModalPos > 0) {
+        rowModalPos--;
+        renderRowModal();
+      }
+    });
+    el.rowNextBtn.addEventListener('click', () => {
+      if (rowModalPos < currentView.length - 1) {
+        rowModalPos++;
+        renderRowModal();
+      }
+    });
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !el.modal.classList.contains('hidden')) closeModal();
+      if (e.key === 'Escape') {
+        if (!el.modal.classList.contains('hidden')) closeModal();
+        if (!el.rowModal.classList.contains('hidden')) closeRowModal();
+      }
     });
 
     // Sheet tabs (delegated)
@@ -1147,6 +1935,8 @@
       const i = Number(btn.dataset.i);
       if (i === active) return;
       active = i;
+      closeModal();
+      closeRowModal();
       render();
       el.tableWrap.scrollTop = 0;
       el.tableWrap.scrollLeft = 0;
@@ -1154,6 +1944,9 @@
 
     // Column header sorting (delegated) — includes the # index column
     el.tableWrap.addEventListener('click', (e) => {
+      if (Date.now() < suppressClickUntil) return;          // just finished a resize
+      if (e.target.closest('.col-resize')) return;          // clicked the handle
+
       const th = e.target.closest('th[data-col]');
       if (!th || !sheets.length) return;
 
@@ -1169,6 +1962,22 @@
       renderTable();
       el.tableWrap.scrollTop = 0;
     });
+
+    // Row click → open details modal
+    el.tableWrap.addEventListener('click', (e) => {
+      if (Date.now() < suppressClickUntil) return;
+      const tr = e.target.closest('tbody tr');
+      if (!tr || !sheets.length) return;
+      const i = Number(tr.dataset.i);
+      if (!isFinite(i)) return;
+      openRowModal(sheets[active], i);
+    });
+
+    // ----- Column resizing (delegated, pointer events) -----
+    el.tableWrap.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
 
     // Drag & drop
     let dragDepth = 0;
@@ -1212,9 +2021,14 @@
      Boot
      ============================================================ */
   async function init() {
+    // Hue comes first so the very first paint already has the right colours
+    const h = hueFromLocation();
+    if (h !== null) applyHue(h);
+
     initTheme();
     wireUI();
     syncOpenBtn();
+    syncUrlButtons();
     render();
 
     setStatus('Loading spreadsheet engine…');
