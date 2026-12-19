@@ -731,6 +731,7 @@
   let sourceUrl = '';            // absolute URL when loaded from a URL, else ''
   let currentFileBytes = null;   // ArrayBuffer of the loaded file
   let currentFileName = '';      // suggested filename for download
+  let workbookTitle = ''         // workbook title found in metadata
 
   // Current rendered view (filtered + sorted, limited to MAX_ROWS)
   let currentView = [];          // [{ r, i }]
@@ -1036,6 +1037,14 @@
      ============================================================ */
   function parseWorkbook(data) {
     const wb = XLSX.read(data, { type: 'array', cellDates: true });
+
+    // Capture the document title from the workbook metadata, if present.
+    // SheetJS exposes it as wb.Props.Title; fall back to '' when missing/blank.
+    const metaTitle = wb.Props && wb.Props.Title;
+    workbookTitle = (metaTitle && String(metaTitle).trim())
+      ? String(metaTitle).trim()
+      : '';
+
     const out = [];
 
     for (const name of wb.SheetNames) {
@@ -1755,7 +1764,7 @@
       closeRowModal();
 
       // Use the file name as the page title
-      setDocTitle(titleName || nameFromUrl(label) || label);
+      setDocTitle(workbookTitle || titleName || nameFromUrl(label) || label);
 
       const rows = sheets.reduce((a, s) => a + s.total, 0);
       setStatus('Loaded ' + label + ' — ' + sheets.length + ' sheet' +
