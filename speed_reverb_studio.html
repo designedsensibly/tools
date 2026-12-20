@@ -861,11 +861,8 @@
 
   function ensureAudio() {
     if (audioReady) return audioReady;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return Promise.reject(new Error('Web Audio is not supported in this browser.'));
     audioReady = (async () => {
-      // Keep one context for the lifetime of the page. iOS Safari may create it
-      // suspended; resumeAudio() must also be called from a real user gesture.
+      const AC = window.AudioContext || window.webkitAudioContext;
       ctx = new AC();
 
       const dry  = ctx.createGain();
@@ -890,7 +887,6 @@
       vol.connect(ctx.destination);
 
       nodes = { dry, conv, hp, lp, wet, sum, vol, eqLow, eqMid, eqHigh };
-      watchAudioContext();
 
       applyReverb(true);
       applyEQ(true);
@@ -947,20 +943,9 @@
     srcNode = null;
   }
 
-  async function resumeAudio() {
-    await ensureAudio();
-    // Calling resume() directly from the Play button's click handler is
-    // essential on iOS Safari. Do not rely on an earlier async file decode.
-    if (ctx.state !== 'running') {
-      await ctx.resume();
-    }
-    if (ctx.state !== 'running') {
-      throw new Error('Audio is still blocked. Tap Play again to enable audio.');
-    }
-  }
-
   function startSource(offset) {
-    if (!buffer || !ctx || !nodes || ctx.state !== 'running') return false;
+    if (!buffer || !ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
     killSource();
 
     const s = ctx.createBufferSource();
@@ -982,7 +967,6 @@
     srcNode = s;
     playing = true;
     updatePlayBtn();
-    return true;
   }
 
   function pausePlayback() {
@@ -993,25 +977,10 @@
     updatePlayBtn();
   }
 
-  async function togglePlay() {
+  function togglePlay() {
     if (!buffer) return;
-    if (playing) {
-      pausePlayback();
-      return;
-    }
-
-    const button = $('#playBtn');
-    button.disabled = true;
-    try {
-      // This function is entered directly by the Play button gesture.
-      await resumeAudio();
-      startSource(anchorPos);
-    } catch (err) {
-      setExportStatus('Playback could not start: ' + (err?.message || err), true);
-    } finally {
-      button.disabled = false;
-      updatePlayBtn();
-    }
+    if (playing) pausePlayback();
+    else startSource(anchorPos);
   }
 
   function seekTo(pos) {
@@ -1020,7 +989,7 @@
     anchorPos = pos;
     anchorTime = ctx ? ctx.currentTime : 0;
     anchorSpeed = state.speed;
-    if (playing && ctx && ctx.state === 'running') startSource(pos);
+    if (playing) startSource(pos);
   }
 
   function updatePlayBtn() {
@@ -1243,29 +1212,6 @@
   /* Transport wiring */
   $('#playBtn').addEventListener('click', togglePlay);
 
-  // iOS can suspend/interupt Web Audio when the app is backgrounded, the
-  // device locks, audio routing changes, or another app takes audio focus.
-  // Never attempt an unsolicited resume here: Safari requires a fresh gesture.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && ctx && ctx.state !== 'running') {
-      setExportStatus('Audio paused by iOS. Tap Play to resume.');
-    }
-  });
-
-  function watchAudioContext() {
-    if (!ctx) return;
-    ctx.addEventListener('statechange', () => {
-      if (ctx.state !== 'running' && playing) {
-        // Preserve the position and present a truthful paused state.
-        anchorPos = currentPos();
-        killSource();
-        playing = false;
-        updatePlayBtn();
-        setExportStatus('Audio was interrupted. Tap Play to resume.');
-      }
-    });
-  }
-
   let seekActive = false;
   seekEl.addEventListener('pointerdown', () => { seekActive = true; });
   window.addEventListener('pointerup', () => { seekActive = false; });
@@ -1304,6 +1250,7 @@
   async function loadFile(file) {
     try {
       await ensureAudio();
+      if (ctx.state === 'suspended') await ctx.resume();
 
       fileNameEl.textContent = 'Decoding…';
       fileNameEl.classList.remove('loaded');
@@ -1329,10 +1276,7 @@
       $('#shareBtn').disabled = false;
 
       updateEstimates();
-      playing = false;
-      anchorPos = 0;
-      updatePlayBtn();
-      setExportStatus('Audio loaded. Tap Play to start playback.');
+      startSource(0);
     } catch (err) {
       fileNameEl.textContent = 'Could not decode that file';
       fileNameEl.classList.remove('loaded');
@@ -1377,9 +1321,7 @@
     const tail = Math.min(r.t60 * 1.15, 4);
 
     const totalSec = trackDur + tail + 0.15;
-    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (!OfflineCtx) throw new Error('Offline audio rendering is not supported in this browser.');
-    const off = new OfflineCtx(2, Math.ceil(totalSec * sr), sr);
+    const off = new OfflineAudioContext(2, Math.ceil(totalSec * sr), sr);
 
     const src = off.createBufferSource();
     src.buffer = buffer;
