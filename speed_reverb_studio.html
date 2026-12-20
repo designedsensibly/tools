@@ -49,6 +49,7 @@
     color: var(--text);
     background: var(--bg);
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .app {
@@ -113,10 +114,14 @@
     background: var(--panel-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    padding: 7px 12px;
+    padding: 9px 14px;
     cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
     white-space: nowrap;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
   }
   .btn:hover:not(:disabled) {
     background: var(--accent-soft);
@@ -143,10 +148,10 @@
   }
 
   #playBtn {
-    width: 42px;
-    height: 36px;
+    width: 44px;
+    height: 40px;
     padding: 0;
-    font-size: .9rem;
+    font-size: .95rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -155,8 +160,8 @@
   /* ---------- help "?" buttons ---------- */
   .help {
     flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     padding: 0;
     border-radius: 50%;
     border: 1px solid var(--border);
@@ -227,9 +232,12 @@
     background: var(--panel-3);
     border: 1px solid var(--border-soft);
     border-radius: 999px;
-    padding: 4px 9px;
+    padding: 5px 10px;
     cursor: pointer;
     transition: background .15s, color .15s, border-color .15s;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
   }
   .chip:hover:not(:disabled) {
     color: var(--accent);
@@ -247,7 +255,7 @@
     align-items: center;
     gap: 4px;
   }
-  .num-inline input[type="number"] { width: 56px; }
+  .num-inline input[type="number"] { width: 60px; }
 
   .unit {
     font-size: .74rem;
@@ -265,8 +273,10 @@
     background: var(--panel-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    padding: 5px 6px;
+    padding: 7px 6px;
     transition: border-color .15s, box-shadow .15s;
+    -webkit-appearance: none;
+    appearance: none;
   }
   input[type="number"]:focus {
     outline: none;
@@ -292,11 +302,12 @@
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
-    height: 24px;
+    height: 28px;
     background: transparent;
     cursor: pointer;
     margin: 0;
     display: block;
+    touch-action: pan-y;
   }
   input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -310,9 +321,9 @@
   input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 16px;
-    height: 16px;
-    margin-top: -5.5px;
+    width: 20px;
+    height: 20px;
+    margin-top: -7.5px;
     border-radius: 50%;
     background: var(--text);
     border: 3px solid var(--accent);
@@ -329,8 +340,8 @@
       var(--track) var(--fill, 0%) 100%);
   }
   input[type="range"]::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
     background: var(--text);
     border: 3px solid var(--accent);
@@ -357,11 +368,12 @@
   .eq-summary {
     list-style: none;
     cursor: pointer;
-    padding: 11px 13px;
+    padding: 12px 13px;
     display: flex;
     align-items: center;
     gap: 8px;
     user-select: none;
+    -webkit-user-select: none;
   }
   .eq-summary::-webkit-details-marker { display: none; }
   .eq-summary::before {
@@ -395,8 +407,11 @@
     background: var(--panel-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    padding: 5px 8px;
+    padding: 7px 8px;
     cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1 1 auto;
   }
   .eq-presets-row select:focus { outline: none; border-color: var(--accent); }
   .eq-band {
@@ -412,7 +427,7 @@
     color: var(--text-dim);
   }
   .eq-band input[type="range"] { flex: 1 1 auto; }
-  .eq-band .num-inline input[type="number"] { width: 50px; }
+  .eq-band .num-inline input[type="number"] { width: 54px; }
 
   /* ---------- export ---------- */
   .export-status {
@@ -437,7 +452,7 @@
     background: var(--accent-soft);
   }
 
-  /* ---------- audio gate overlay (iOS fallback) ---------- */
+  /* ---------- audio gate overlay ---------- */
   .audio-gate {
     position: fixed;
     inset: 0;
@@ -446,27 +461,38 @@
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: hsl(var(--hue) 30% 5% / .85);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
+    background: hsl(var(--hue) 30% 5% / .88);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
   .audio-gate-box {
     background: var(--panel-3);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 22px 24px;
+    padding: 26px 26px 22px;
     max-width: 340px;
     text-align: center;
     box-shadow: 0 20px 50px var(--shadow);
   }
+  .audio-gate-box .gate-icon {
+    font-size: 2rem;
+    margin-bottom: 10px;
+    display: block;
+  }
   .audio-gate-box p {
-    margin: 0 0 14px;
+    margin: 0 0 16px;
     color: var(--text);
-    font-size: .9rem;
+    font-size: .92rem;
     line-height: 1.5;
   }
-  .audio-gate-box .btn { min-width: 160px; }
+  .audio-gate-box .btn { min-width: 170px; }
+  .audio-gate .gate-note {
+    margin: 12px 0 0;
+    font-size: .74rem;
+    color: var(--text-faint);
+  }
 </style>
 </head>
 <body>
@@ -481,19 +507,19 @@
   <!-- ===== FILE ===== -->
   <section class="panel drop" id="dropZone">
     <div class="row">
-      <button class="btn primary" id="pickBtn">Choose audio file</button>
-      <button class="help" aria-label="About file loading"
+      <button class="btn primary" id="pickBtn" type="button">Choose audio file</button>
+      <button class="help" type="button" aria-label="About file loading"
         data-tip="Pick any file your browser can decode — mp3, wav, ogg, m4a, flac, opus… Playback starts the instant it loads and loops forever. You can also drag & drop a file onto this panel.">?</button>
       <span class="fname" id="fileName">No file loaded</span>
     </div>
-    <input type="file" id="fileInput" hidden>
+    <input type="file" id="fileInput" accept="audio/*" hidden>
   </section>
 
   <!-- ===== TRANSPORT ===== -->
   <section class="panel">
     <div class="row">
-      <button class="btn" id="playBtn" disabled aria-label="Play or pause">▶</button>
-      <button class="help" aria-label="About playback"
+      <button class="btn" id="playBtn" type="button" disabled aria-label="Play or pause">▶</button>
+      <button class="help" type="button" aria-label="About playback"
         data-tip="Pause / resume. The track loops automatically, so tweaking settings never interrupts the sound. Drag the bar to scrub anywhere in the track — it works whether you're playing or paused.">?</button>
       <input type="range" class="seek" id="seek" min="0" max="1" step="0.001" value="0" disabled aria-label="Seek">
       <span class="mono" id="timeLabel">0:00 / 0:00</span>
@@ -504,15 +530,15 @@
   <section class="panel" id="panelSpeed">
     <div class="ctl-head">
       <span class="ctl-title">Speed</span>
-      <button class="help" aria-label="About speed"
+      <button class="help" type="button" aria-label="About speed"
         data-tip="Playback rate from 0.25× to 2×. Speed is tied to pitch: 0.85× plays slower and deeper, 1.1× faster and brighter. The quick buttons jump straight to the usual suspects.">?</button>
       <div class="chips">
-        <button class="chip" data-speed="0.5">0.5×</button>
-        <button class="chip" data-speed="0.85">0.85×</button>
-        <button class="chip" data-speed="1">1×</button>
-        <button class="chip" data-speed="1.1">1.1×</button>
-        <button class="chip" data-speed="1.2">1.2×</button>
-        <button class="chip" data-speed="2">2×</button>
+        <button class="chip" type="button" data-speed="0.5">0.5×</button>
+        <button class="chip" type="button" data-speed="0.85">0.85×</button>
+        <button class="chip" type="button" data-speed="1">1×</button>
+        <button class="chip" type="button" data-speed="1.1">1.1×</button>
+        <button class="chip" type="button" data-speed="1.2">1.2×</button>
+        <button class="chip" type="button" data-speed="2">2×</button>
       </div>
       <div class="num-inline">
         <input type="number" id="speedNum" min="0.25" max="2" step="0.01" value="0.85">
@@ -526,14 +552,14 @@
   <section class="panel" id="panelReverb">
     <div class="ctl-head">
       <span class="ctl-title">Reverb</span>
-      <button class="help" aria-label="About reverb"
+      <button class="help" type="button" aria-label="About reverb"
         data-tip="One knob, many moving parts. Each 1% step retunes the whole reverb engine at once: wet/dry mix, decay time (≈0.3 s → 3.4 s), pre-delay, early-reflection level, high-frequency damping, low-end roll-off and makeup gain.">?</button>
       <div class="chips">
-        <button class="chip" data-rev="0">0%</button>
-        <button class="chip" data-rev="20">20%</button>
-        <button class="chip" data-rev="30">30%</button>
-        <button class="chip" data-rev="40">40%</button>
-        <button class="chip" data-rev="60">60%</button>
+        <button class="chip" type="button" data-rev="0">0%</button>
+        <button class="chip" type="button" data-rev="20">20%</button>
+        <button class="chip" type="button" data-rev="30">30%</button>
+        <button class="chip" type="button" data-rev="40">40%</button>
+        <button class="chip" type="button" data-rev="60">60%</button>
       </div>
       <div class="num-inline">
         <input type="number" id="revNum" min="0" max="100" step="1" value="40">
@@ -547,13 +573,13 @@
   <section class="panel" id="panelVolume">
     <div class="ctl-head">
       <span class="ctl-title">Volume</span>
-      <button class="help" aria-label="About volume"
+      <button class="help" type="button" aria-label="About volume"
         data-tip="Output level from 0% to 200%. 100% is unity gain; above that is a clean boost. Exports use this exact level too — if the result exceeds full scale it will be clipped.">?</button>
       <div class="chips">
-        <button class="chip" data-vol="50">50%</button>
-        <button class="chip" data-vol="100">100%</button>
-        <button class="chip" data-vol="150">150%</button>
-        <button class="chip" data-vol="200">200%</button>
+        <button class="chip" type="button" data-vol="50">50%</button>
+        <button class="chip" type="button" data-vol="100">100%</button>
+        <button class="chip" type="button" data-vol="150">150%</button>
+        <button class="chip" type="button" data-vol="200">200%</button>
       </div>
       <div class="num-inline">
         <input type="number" id="volNum" min="0" max="200" step="1" value="100">
@@ -567,7 +593,7 @@
   <details class="panel eq-panel" id="panelEQ">
     <summary class="eq-summary">
       <span class="ctl-title">EQ</span>
-      <button class="help" aria-label="About EQ"
+      <button class="help" type="button" aria-label="About EQ"
         data-tip="Three-band tone control: low shelf at 100 Hz, a peaking mid at 1 kHz, and a high shelf at 8 kHz, each ±12 dB. Pick a preset for quick shaping, or move any band to go custom. The EQ is applied to the full mix, before the output volume.">?</button>
       <span class="eq-current" id="eqCurrent">Flat</span>
     </summary>
@@ -619,16 +645,16 @@
   <section class="panel" id="panelExport">
     <div class="ctl-head">
       <span class="ctl-title">Share &amp; Export</span>
-      <button class="help" aria-label="About export"
+      <button class="help" type="button" aria-label="About export"
         data-tip="Renders exactly one pass of the track with the current speed, reverb, volume and EQ — plus the reverb tail ringing out afterwards — and encodes it as either a 192 kbps MP3 or a 16-bit stereo WAV. Looping is not baked in. “Share” uses the system share sheet when available and falls back to a download.">?</button>
     </div>
     <div class="fmt-row">
-      <button class="btn fmt-btn on" data-fmt="mp3">MP3</button>
-      <button class="btn fmt-btn" data-fmt="wav">WAV</button>
+      <button class="btn fmt-btn on" type="button" data-fmt="mp3">MP3</button>
+      <button class="btn fmt-btn" type="button" data-fmt="wav">WAV</button>
     </div>
     <div class="row">
-      <button class="btn primary" id="downloadBtn" disabled>⬇</button>
-      <button class="btn" id="shareBtn" disabled>🔗</button>
+      <button class="btn primary" id="downloadBtn" type="button" disabled>⬇</button>
+      <button class="btn" id="shareBtn" type="button" disabled>🔗</button>
     </div>
     <div class="export-status" id="exportStatus"></div>
   </section>
@@ -637,11 +663,13 @@
 
 <div class="tooltip" id="tooltip" hidden></div>
 
-<!-- Fallback overlay if the browser still refuses to run audio -->
-<div class="audio-gate hidden" id="audioGate" role="dialog" aria-modal="true" aria-label="Enable audio">
+<!-- Audio gate overlay: the primary play trigger on iOS -->
+<div class="audio-gate hidden" id="audioGate" role="dialog" aria-modal="true" aria-label="Start audio playback">
   <div class="audio-gate-box">
-    <p>Your browser needs one quick tap before it can play sound.</p>
-    <button class="btn primary" id="gateBtn">Enable audio</button>
+    <span class="gate-icon" aria-hidden="true">🔊</span>
+    <p id="gateText">Tap to start playback.</p>
+    <button class="btn primary" id="gateBtn" type="button">Start audio</button>
+    <p class="gate-note">One tap is all it takes.</p>
   </div>
 </div>
 
@@ -671,7 +699,7 @@
      ================================================================ */
   const tipEl = $('#tooltip');
   let tipOwner = null;
-  let tipPinned = null;   // the help button whose tip is pinned open, if any
+  let tipPinned = null;
 
   function showTip(el) {
     tipOwner = el;
@@ -690,7 +718,7 @@
   }
   function hideTip(el) {
     if (el && el !== tipOwner) return;
-    if (tipPinned && tipPinned === tipOwner) return;   // stay open while pinned
+    if (tipPinned && tipPinned === tipOwner) return;
     tipOwner = null;
     tipEl.hidden = true;
   }
@@ -768,7 +796,7 @@
   }
 
   /* ================================================================
-     URL parameters (?s=…&r=…&v=…&eq=…&eqp=…&h=…   or after #)
+     URL parameters
      ================================================================ */
   function parseParams() {
     const out = {};
@@ -804,7 +832,6 @@
       if (isFinite(v)) state.volume = clamp(Math.round(v), 0, 200);
     }
 
-    // EQ preset first, then explicit bands override it
     if (p.eqp !== undefined) {
       const key = normPreset(p.eqp);
       if (EQ_PRESETS[key]) {
@@ -828,7 +855,7 @@
   })();
 
   /* ================================================================
-     Reverb parameter mapping — ONE knob drives many metrics
+     Reverb parameter mapping
      ================================================================ */
   function reverbParams(p) {
     return {
@@ -884,7 +911,7 @@
   }
 
   /* ================================================================
-     Audio graph
+     Audio graph & iOS unlock
      ================================================================ */
   let ctx = null;
   let nodes = null;
@@ -896,13 +923,13 @@
   let anchorSpeed = 0.85;
   let irTimer = 0;
   let busyExport = false;
+  let ctxUnlocked = false;
 
-  /* ---- AudioContext creation (SYNCHRONOUS so it can run inside a gesture) ---- */
   function createAudioGraph() {
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('Web Audio API not supported in this browser');
-    ctx = new AC();
+    ctx = new AC({ latencyHint: 'interactive' });
 
     const dry  = ctx.createGain();
     const conv = ctx.createConvolver();
@@ -932,91 +959,59 @@
     return ctx;
   }
 
-  function ensureAudio() {
+  /* Called SYNCHRONOUSLY inside a user gesture.
+     Creates the context, starts resume(), and pings a real short buffer. */
+  function unlockAudioInGesture() {
     const c = createAudioGraph();
-    if (c.state === 'suspended') {
-      try { c.resume(); } catch (e) {}
-    }
-    return c;
-  }
 
-  /* ---- iOS unlock: create/resume + silent buffer inside a real gesture ---- */
-  const gateEl = $('#audioGate');
-  let gateVisible = false;
-
-  function showGate() {
-    if (!gateEl || gateVisible) return;
-    gateVisible = true;
-    gateEl.classList.remove('hidden');
-  }
-  function hideGate() {
-    if (!gateEl || !gateVisible) return;
-    gateVisible = false;
-    gateEl.classList.add('hidden');
-  }
-
-  function pingSilent(c) {
-    try {
-      const b = c.createBuffer(1, 1, c.sampleRate || 44100);
-      const s = c.createBufferSource();
-      s.buffer = b;
-      s.connect(c.destination);
-      s.start(0);
-    } catch (e) {}
-  }
-
-  function unlockAudio() {
-    try {
-      const c = ensureAudio();
-      if (c.state !== 'running') {
-        const p = c.resume();
-        if (p && typeof p.then === 'function') {
-          p.then(() => { if (c.state === 'running') hideGate(); }).catch(() => {});
-        }
-        pingSilent(c);
-      } else {
-        hideGate();
-      }
-    } catch (e) {}
-  }
-
-  /* Unlock on the controls that matter (keeps other page taps silent) */
-  ['#pickBtn', '#dropZone', '#playBtn', '#downloadBtn', '#shareBtn', '#audioGate'].forEach(sel => {
-    const el = $(sel);
-    if (!el) return;
-    ['pointerdown', 'touchstart', 'mousedown'].forEach(ev =>
-      el.addEventListener(ev, unlockAudio, { passive: true })
-    );
-  });
-
-  /* Fallback: if a tap happens anywhere and audio isn't running yet, unlock. */
-  let fallbackUnlockBound = false;
-  function bindFallbackUnlock() {
-    if (fallbackUnlockBound) return;
-    fallbackUnlockBound = true;
-    const handler = () => {
-      if (!ctx || ctx.state !== 'running') unlockAudio();
+    const ping = () => {
+      try {
+        const len = Math.max(1, Math.floor(c.sampleRate * 0.01));
+        const b = c.createBuffer(1, len, c.sampleRate);
+        const s = c.createBufferSource();
+        s.buffer = b;
+        s.connect(c.destination);
+        s.start(0);
+      } catch (e) {}
     };
-    window.addEventListener('pointerdown', handler, { passive: true, capture: true });
-    window.addEventListener('touchstart', handler, { passive: true, capture: true });
-    window.addEventListener('keydown', handler, { capture: true });
-  }
-  bindFallbackUnlock();
 
-  /* ---- Bounded resume attempt (never hangs a promise on iOS) ---- */
+    if (c.state === 'running') {
+      ctxUnlocked = true;
+      ping();
+      return Promise.resolve(true);
+    }
+
+    let resumePromise;
+    try {
+      resumePromise = c.resume();
+    } catch (e) {
+      resumePromise = null;
+    }
+    ping();
+
+    const finish = () => {
+      ctxUnlocked = (c.state === 'running');
+      return ctxUnlocked;
+    };
+
+    if (resumePromise && typeof resumePromise.then === 'function') {
+      return resumePromise.then(finish, finish);
+    }
+    return Promise.resolve(finish());
+  }
+
   async function tryResume() {
     if (!ctx) return false;
-    if (ctx.state === 'running') return true;
-    try {
-      await Promise.race([
-        ctx.resume(),
-        new Promise(r => setTimeout(r, 250))
-      ]);
-    } catch (e) {}
-    return ctx.state === 'running';
+    if (ctx.state === 'running') {
+      ctxUnlocked = true;
+      return true;
+    }
+    try { await ctx.resume(); } catch (e) {}
+    ctxUnlocked = (ctx.state === 'running');
+    return ctxUnlocked;
   }
 
-  /* ---- Cross-browser decodeAudioData (Safari callback / modern promise) ---- */
+  /* ---- decodeAudioData: Safari-safe (callback + promise, settled guard) ---- */
   function decodeAudio(context, arrayBuffer) {
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -1080,12 +1075,18 @@
     srcNode = null;
   }
 
-  function startSource(offset) {
+  async function startSource(offset) {
     if (!buffer || !ctx) return;
+
+    /* NEVER start a source while the context is suspended. */
     if (ctx.state !== 'running') {
-      const p = ctx.resume();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
+      try { await ctx.resume(); } catch (e) {}
     }
+    if (ctx.state !== 'running') {
+      showGate();
+      return;
+    }
+
     killSource();
 
     const s = ctx.createBufferSource();
@@ -1120,10 +1121,7 @@
   function togglePlay() {
     if (!buffer) return;
     if (playing) pausePlayback();
-    else {
-      unlockAudio();
-      startSource(anchorPos);
-    }
+    else startSource(anchorPos);
   }
 
   function seekTo(pos) {
@@ -1254,7 +1252,7 @@
   }
 
   /* ================================================================
-     Export estimates — shown inside the format buttons
+     Export estimates
      ================================================================ */
   function exportDuration() {
     if (!buffer) return 0;
@@ -1315,7 +1313,6 @@
     });
   });
 
-  /* EQ wiring */
   ['Low', 'Mid', 'High'].forEach(band => {
     const lower = band.toLowerCase();
     const range = document.getElementById('eq' + band + 'Range');
@@ -1341,7 +1338,6 @@
     refreshEQ();
   });
 
-  /* Prevent the help button inside the EQ summary from toggling the panel */
   const eqSummary = document.querySelector('#panelEQ > summary');
   if (eqSummary) {
     eqSummary.addEventListener('click', e => {
@@ -1364,19 +1360,56 @@
     paintRange(seekEl);
   });
 
-  /* Gate wiring */
-  if (gateEl) {
-    gateEl.addEventListener('click', async () => {
-      unlockAudio();
-      const ok = await tryResume();
-      if (ok) {
-        hideGate();
-        if (buffer && !playing) startSource(anchorPos);
-      }
-    });
+  /* ================================================================
+     Gate overlay — primary play trigger on iOS
+     ================================================================ */
+  const gateEl = $('#audioGate');
+  const gateBtn = $('#gateBtn');
+  const gateText = $('#gateText');
+  let gateVisible = false;
+
+  function showGate(msg) {
+    if (!gateEl || gateVisible) return;
+    if (msg && gateText) gateText.textContent = msg;
+    gateVisible = true;
+    gateEl.classList.remove('hidden');
+  }
+  function hideGate() {
+    if (!gateEl || !gateVisible) return;
+    gateVisible = false;
+    gateEl.classList.add('hidden');
   }
 
-  /* Resume when returning to the page (iOS suspends on backgrounding) */
+  async function handleGateTap(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    const ok = await unlockAudioInGesture();
+    if (ok) {
+      hideGate();
+      if (buffer && !playing) await startSource(anchorPos);
+    } else {
+      setTimeout(() => {
+        if (ctx && ctx.state !== 'running') showGate();
+      }, 300);
+    }
+  }
+
+  if (gateEl) gateEl.addEventListener('click', handleGateTap);
+  if (gateBtn) gateBtn.addEventListener('click', handleGateTap);
+
+  /* ================================================================
+     Global unlock listeners (capture phase, passive where possible)
+     ================================================================ */
+  const globalUnlock = () => {
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+      try { ctx.resume(); } catch (e) {}
+    }
+  };
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => {
+    window.addEventListener(ev, globalUnlock, { passive: true, capture: true });
+  });
+
+  /* Resume when returning to the page (iOS suspends on background) */
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (ctx && ctx.state === 'suspended') {
@@ -1384,6 +1417,11 @@
     }
   });
   window.addEventListener('pageshow', () => {
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  });
+  window.addEventListener('focus', () => {
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
@@ -1397,11 +1435,11 @@
   const dropZone = $('#dropZone');
 
   $('#pickBtn').addEventListener('click', () => {
-    unlockAudio();          // unlock inside the tap gesture
+    unlockAudioInGesture();   /* synchronous inside the tap gesture */
     fileInput.click();
   });
   fileInput.addEventListener('change', () => {
-    unlockAudio();          // also try here, in case the picker suspended it
+    unlockAudioInGesture();
     const f = fileInput.files && fileInput.files[0];
     if (f) loadFile(f);
   });
@@ -1421,12 +1459,8 @@
 
   async function loadFile(file) {
     try {
-      /* Runs synchronously inside the change/drop handler (user gesture),
-         so the AudioContext is created + resumed while activation is valid. */
-      unlockAudio();
-      if (ctx && ctx.state === 'suspended') {
-        try { ctx.resume(); } catch (e) {}
-      }
+      /* 1) Unlock + ping synchronously inside the gesture (change/drop handler) */
+      await unlockAudioInGesture();
 
       fileNameEl.textContent = 'Decoding…';
       fileNameEl.classList.remove('loaded');
@@ -1453,17 +1487,13 @@
 
       updateEstimates();
 
-      /* Try to make sure the context is running before playback starts.
-         If it isn't, still schedule the source (it will sound as soon as the
-         context resumes) and show the tap overlay as a safety net. */
-      const running = await tryResume();
+      /* 2) Try to start. If the gesture expired during decode (it will on
+            iOS), startSource shows the gate overlay instead of failing silently. */
+      await startSource(0);
 
-      startSource(0);
-
-      if (!running) {
-        setTimeout(() => {
-          if (ctx && ctx.state !== 'running') showGate();
-        }, 120);
+      /* 3) Show the gate if the context still isn't running. */
+      if (ctx.state !== 'running') {
+        showGate('Tap to start playback.');
       }
     } catch (err) {
       fileNameEl.textContent = 'Could not decode that file';
