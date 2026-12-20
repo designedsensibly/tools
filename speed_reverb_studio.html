@@ -455,7 +455,7 @@
         data-tip="Pick any file your browser can decode — mp3, wav, ogg, m4a, flac, opus… Playback starts the instant it loads and loops forever. You can also drag & drop a file onto this panel.">?</button>
       <span class="fname" id="fileName">No file loaded</span>
     </div>
-    <input type="file" id="fileInput" accept="audio/*" hidden>
+    <input type="file" id="fileInput" hidden>
   </section>
 
   <!-- ===== TRANSPORT ===== -->
@@ -632,6 +632,7 @@
      ================================================================ */
   const tipEl = $('#tooltip');
   let tipOwner = null;
+  let tipPinned = null;   // the help button whose tip is pinned open, if any
 
   function showTip(el) {
     tipOwner = el;
@@ -650,6 +651,7 @@
   }
   function hideTip(el) {
     if (el && el !== tipOwner) return;
+    if (tipPinned && tipPinned === tipOwner) return;   // stay open while pinned
     tipOwner = null;
     tipEl.hidden = true;
   }
@@ -669,6 +671,26 @@
   document.addEventListener('focusout', e => {
     const h = e.target.closest && e.target.closest('.help');
     if (h) hideTip(h);
+  });
+  $$('.help').forEach(h => {
+    h.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (tipPinned === h) {
+        tipPinned = null;
+        hideTip(h);
+      } else {
+        tipPinned = h;
+        showTip(h);
+      }
+    });
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!tipPinned) return;
+    const h = e.target.closest && e.target.closest('.help');
+    if (h === tipPinned) return;
+    tipPinned = null;
+    hideTip();
   });
   window.addEventListener('scroll', () => hideTip(), true);
   window.addEventListener('resize', () => hideTip());
