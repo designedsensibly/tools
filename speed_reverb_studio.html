@@ -436,6 +436,37 @@
     border-color: var(--accent);
     background: var(--accent-soft);
   }
+
+  /* ---------- audio gate overlay (iOS fallback) ---------- */
+  .audio-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: hsl(var(--hue) 30% 5% / .85);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    cursor: pointer;
+  }
+  .audio-gate-box {
+    background: var(--panel-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    max-width: 340px;
+    text-align: center;
+    box-shadow: 0 20px 50px var(--shadow);
+  }
+  .audio-gate-box p {
+    margin: 0 0 14px;
+    color: var(--text);
+    font-size: .9rem;
+    line-height: 1.5;
+  }
+  .audio-gate-box .btn { min-width: 160px; }
 </style>
 </head>
 <body>
@@ -605,6 +636,14 @@
 </div>
 
 <div class="tooltip" id="tooltip" hidden></div>
+
+<!-- Fallback overlay if the browser still refuses to run audio -->
+<div class="audio-gate hidden" id="audioGate" role="dialog" aria-modal="true" aria-label="Enable audio">
+  <div class="audio-gate-box">
+    <p>Your browser needs one quick tap before it can play sound.</p>
+    <button class="btn primary" id="gateBtn">Enable audio</button>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -855,43 +894,141 @@
   let anchorPos = 0;
   let anchorTime = 0;
   let anchorSpeed = 0.85;
-  let audioReady = null;
   let irTimer = 0;
   let busyExport = false;
 
+  /* ---- AudioContext creation (SYNCHRONOUS so it can run inside a gesture) ---- */
+  function createAudioGraph() {
+    if (ctx) return ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('Web Audio API not supported in this browser');
+    ctx = new AC();
+
+    const dry  = ctx.createGain();
+    const conv = ctx.createConvolver();
+    conv.normalize = false;
+    const hp   = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140; hp.Q.value = 0.7;
+    const lp   = ctx.createBiquadFilter(); lp.type = 'lowpass';  lp.frequency.value = 16000; lp.Q.value = 0.7;
+    const wet  = ctx.createGain(); wet.gain.value = 0;
+    const sum  = ctx.createGain(); sum.gain.value = 1;
+    const vol  = ctx.createGain(); vol.gain.value = state.volume / 100;
+
+    const eqLow  = ctx.createBiquadFilter(); eqLow.type = 'lowshelf';  eqLow.frequency.value = 100;
+    const eqMid  = ctx.createBiquadFilter(); eqMid.type = 'peaking';   eqMid.frequency.value = 1000; eqMid.Q.value = 1;
+    const eqHigh = ctx.createBiquadFilter(); eqHigh.type = 'highshelf'; eqHigh.frequency.value = 8000;
+    eqLow.gain.value  = state.eq.low;
+    eqMid.gain.value  = state.eq.mid;
+    eqHigh.gain.value = state.eq.high;
+
+    dry.connect(sum);
+    conv.connect(hp); hp.connect(lp); lp.connect(wet); wet.connect(sum);
+    sum.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(vol);
+    vol.connect(ctx.destination);
+
+    nodes = { dry, conv, hp, lp, wet, sum, vol, eqLow, eqMid, eqHigh };
+
+    applyReverb(true);
+    applyEQ(true);
+    return ctx;
+  }
+
   function ensureAudio() {
-    if (audioReady) return audioReady;
-    audioReady = (async () => {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      ctx = new AC();
+    const c = createAudioGraph();
+    if (c.state === 'suspended') {
+      try { c.resume(); } catch (e) {}
+    }
+    return c;
+  }
 
-      const dry  = ctx.createGain();
-      const conv = ctx.createConvolver();
-      conv.normalize = false;
-      const hp   = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140; hp.Q.value = 0.7;
-      const lp   = ctx.createBiquadFilter(); lp.type = 'lowpass';  lp.frequency.value = 16000; lp.Q.value = 0.7;
-      const wet  = ctx.createGain(); wet.gain.value = 0;
-      const sum  = ctx.createGain(); sum.gain.value = 1;
-      const vol  = ctx.createGain(); vol.gain.value = state.volume / 100;
+  /* ---- iOS unlock: create/resume + silent buffer inside a real gesture ---- */
+  const gateEl = $('#audioGate');
+  let gateVisible = false;
 
-      const eqLow  = ctx.createBiquadFilter(); eqLow.type = 'lowshelf';  eqLow.frequency.value = 100;
-      const eqMid  = ctx.createBiquadFilter(); eqMid.type = 'peaking';   eqMid.frequency.value = 1000; eqMid.Q.value = 1;
-      const eqHigh = ctx.createBiquadFilter(); eqHigh.type = 'highshelf'; eqHigh.frequency.value = 8000;
-      eqLow.gain.value  = state.eq.low;
-      eqMid.gain.value  = state.eq.mid;
-      eqHigh.gain.value = state.eq.high;
+  function showGate() {
+    if (!gateEl || gateVisible) return;
+    gateVisible = true;
+    gateEl.classList.remove('hidden');
+  }
+  function hideGate() {
+    if (!gateEl || !gateVisible) return;
+    gateVisible = false;
+    gateEl.classList.add('hidden');
+  }
 
-      dry.connect(sum);
-      conv.connect(hp); hp.connect(lp); lp.connect(wet); wet.connect(sum);
-      sum.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(vol);
-      vol.connect(ctx.destination);
+  function pingSilent(c) {
+    try {
+      const b = c.createBuffer(1, 1, c.sampleRate || 44100);
+      const s = c.createBufferSource();
+      s.buffer = b;
+      s.connect(c.destination);
+      s.start(0);
+    } catch (e) {}
+  }
 
-      nodes = { dry, conv, hp, lp, wet, sum, vol, eqLow, eqMid, eqHigh };
+  function unlockAudio() {
+    try {
+      const c = ensureAudio();
+      if (c.state !== 'running') {
+        const p = c.resume();
+        if (p && typeof p.then === 'function') {
+          p.then(() => { if (c.state === 'running') hideGate(); }).catch(() => {});
+        }
+        pingSilent(c);
+      } else {
+        hideGate();
+      }
+    } catch (e) {}
+  }
 
-      applyReverb(true);
-      applyEQ(true);
-    })();
-    return audioReady;
+  /* Unlock on the controls that matter (keeps other page taps silent) */
+  ['#pickBtn', '#dropZone', '#playBtn', '#downloadBtn', '#shareBtn', '#audioGate'].forEach(sel => {
+    const el = $(sel);
+    if (!el) return;
+    ['pointerdown', 'touchstart', 'mousedown'].forEach(ev =>
+      el.addEventListener(ev, unlockAudio, { passive: true })
+    );
+  });
+
+  /* Fallback: if a tap happens anywhere and audio isn't running yet, unlock. */
+  let fallbackUnlockBound = false;
+  function bindFallbackUnlock() {
+    if (fallbackUnlockBound) return;
+    fallbackUnlockBound = true;
+    const handler = () => {
+      if (!ctx || ctx.state !== 'running') unlockAudio();
+    };
+    window.addEventListener('pointerdown', handler, { passive: true, capture: true });
+    window.addEventListener('touchstart', handler, { passive: true, capture: true });
+    window.addEventListener('keydown', handler, { capture: true });
+  }
+  bindFallbackUnlock();
+
+  /* ---- Bounded resume attempt (never hangs a promise on iOS) ---- */
+  async function tryResume() {
+    if (!ctx) return false;
+    if (ctx.state === 'running') return true;
+    try {
+      await Promise.race([
+        ctx.resume(),
+        new Promise(r => setTimeout(r, 250))
+      ]);
+    } catch (e) {}
+    return ctx.state === 'running';
+  }
+
+  /* ---- Cross-browser decodeAudioData (Safari callback / modern promise) ---- */
+  function decodeAudio(context, arrayBuffer) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const ok   = b => { if (!settled) { settled = true; resolve(b); } };
+      const fail = e => { if (!settled) { settled = true; reject(e); } };
+      try {
+        const p = context.decodeAudioData(arrayBuffer, ok, fail);
+        if (p && typeof p.then === 'function') p.then(ok, fail);
+      } catch (e) {
+        fail(e);
+      }
+    });
   }
 
   function applyReverb(immediate) {
@@ -945,7 +1082,10 @@
 
   function startSource(offset) {
     if (!buffer || !ctx) return;
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') {
+      const p = ctx.resume();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
     killSource();
 
     const s = ctx.createBufferSource();
@@ -980,7 +1120,10 @@
   function togglePlay() {
     if (!buffer) return;
     if (playing) pausePlayback();
-    else startSource(anchorPos);
+    else {
+      unlockAudio();
+      startSource(anchorPos);
+    }
   }
 
   function seekTo(pos) {
@@ -1221,6 +1364,31 @@
     paintRange(seekEl);
   });
 
+  /* Gate wiring */
+  if (gateEl) {
+    gateEl.addEventListener('click', async () => {
+      unlockAudio();
+      const ok = await tryResume();
+      if (ok) {
+        hideGate();
+        if (buffer && !playing) startSource(anchorPos);
+      }
+    });
+  }
+
+  /* Resume when returning to the page (iOS suspends on backgrounding) */
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  });
+  window.addEventListener('pageshow', () => {
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  });
+
   /* ================================================================
      File loading
      ================================================================ */
@@ -1228,8 +1396,12 @@
   const fileNameEl = $('#fileName');
   const dropZone = $('#dropZone');
 
-  $('#pickBtn').addEventListener('click', () => fileInput.click());
+  $('#pickBtn').addEventListener('click', () => {
+    unlockAudio();          // unlock inside the tap gesture
+    fileInput.click();
+  });
   fileInput.addEventListener('change', () => {
+    unlockAudio();          // also try here, in case the picker suspended it
     const f = fileInput.files && fileInput.files[0];
     if (f) loadFile(f);
   });
@@ -1249,15 +1421,19 @@
 
   async function loadFile(file) {
     try {
-      await ensureAudio();
-      if (ctx.state === 'suspended') await ctx.resume();
+      /* Runs synchronously inside the change/drop handler (user gesture),
+         so the AudioContext is created + resumed while activation is valid. */
+      unlockAudio();
+      if (ctx && ctx.state === 'suspended') {
+        try { ctx.resume(); } catch (e) {}
+      }
 
       fileNameEl.textContent = 'Decoding…';
       fileNameEl.classList.remove('loaded');
       setExportStatus('');
 
       const arr = await file.arrayBuffer();
-      const decoded = await ctx.decodeAudioData(arr);
+      const decoded = await decodeAudio(ctx, arr);
 
       buffer = decoded;
       anchorPos = 0;
@@ -1276,7 +1452,19 @@
       $('#shareBtn').disabled = false;
 
       updateEstimates();
+
+      /* Try to make sure the context is running before playback starts.
+         If it isn't, still schedule the source (it will sound as soon as the
+         context resumes) and show the tap overlay as a safety net. */
+      const running = await tryResume();
+
       startSource(0);
+
+      if (!running) {
+        setTimeout(() => {
+          if (ctx && ctx.state !== 'running') showGate();
+        }, 120);
+      }
     } catch (err) {
       fileNameEl.textContent = 'Could not decode that file';
       fileNameEl.classList.remove('loaded');
