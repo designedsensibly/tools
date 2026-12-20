@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<!-- Description: Upload an audio file and adjust speed, reverb, volume, and EQ. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed &amp; Reverb Studio</title>
+<style>
+  /* ---------- COLOR VARIABLES (all HSL, all derived from --hue) ---------- */
+  :root {
+    --hue: 20;
+
+    --bg:          hsl(var(--hue) 0% 0%);
+    --panel:       hsl(var(--hue) 22% 3%);
+    --panel-2:     hsl(var(--hue) 22% 5%);
+    --panel-3:     hsl(var(--hue) 22% 8%);
+    --border:      hsl(var(--hue) 20% 25%);
+    --border-soft: hsl(var(--hue) 20% 20%);
+
+    --text:        hsl(var(--hue) 25% 95%);
+    --text-dim:    hsl(var(--hue) 14% 66%);
+    --text-faint:  hsl(var(--hue) 12% 48%);
+
+    --accent:      hsl(var(--hue) 90% 68%);
+    --accent-ink:  hsl(var(--hue) 90% 12%);
+    --accent-soft: hsl(var(--hue) 90% 68% / .16);
+    --accent-glow: hsl(var(--hue) 90% 68% / .35);
+
+    --track:       hsl(var(--hue) 18% 24%);
+    --danger:      hsl(calc(var(--hue) - 150) 70% 64%);
+
+    --shadow:      hsl(var(--hue) 60% 3% / .55);
+    --shadow-sm:   hsl(var(--hue) 60% 3% / .35);
+
+    --radius: 12px;
+    --radius-sm: 8px;
+
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px 14px 50px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 760px;
+    margin: 0 auto;
+    display: grid;
+    gap: 10px;
+  }
+
+  .hidden { display: none !important; }
+
+  /* ---------- header ---------- */
+  .head { padding: 2px 2px 4px; }
+
+  .head h1 {
+    margin: 0 0 2px;
+    font-size: clamp(1.35rem, 3.4vw, 1.75rem);
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: var(--text);
+  }
+
+  .head .sub {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: .82rem;
+  }
+
+  /* ---------- panels ---------- */
+  .panel {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 13px;
+    box-shadow: 0 8px 24px var(--shadow-sm);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+
+  .fname {
+    font-size: .82rem;
+    color: var(--text-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .fname.loaded { color: var(--text-dim); }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    font: inherit;
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--panel-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .38; cursor: not-allowed; }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn.primary:hover:not(:disabled) {
+    background: hsl(var(--hue) 90% 76%);
+    color: var(--accent-ink);
+  }
+
+  .fmt-btn.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  #playBtn {
+    width: 42px;
+    height: 36px;
+    padding: 0;
+    font-size: .9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- help "?" buttons ---------- */
+  .help {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--panel-3);
+    color: var(--text-faint);
+    font: inherit;
+    font-size: .66rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: help;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .help:hover, .help:focus-visible {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    outline: none;
+  }
+
+  .tooltip {
+    position: fixed;
+    z-index: 999;
+    max-width: min(330px, calc(100vw - 20px));
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: hsl(var(--hue) 28% 20%);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: .78rem;
+    line-height: 1.45;
+    box-shadow: 0 14px 34px var(--shadow);
+    pointer-events: none;
+  }
+
+  /* ---------- control panels ---------- */
+  .ctl-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+
+  .ctl-title {
+    font-size: .74rem;
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .chips {
+    margin-left: auto;
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+    background: var(--panel-3);
+    border: 1px solid var(--border-soft);
+    border-radius: 999px;
+    padding: 4px 9px;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .chip:hover:not(:disabled) {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .chip:disabled { opacity: .38; cursor: not-allowed; }
+  .chip.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .num-inline {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .num-inline input[type="number"] { width: 56px; }
+
+  .unit {
+    font-size: .74rem;
+    color: var(--text-faint);
+    font-weight: 700;
+  }
+
+  input[type="number"] {
+    font: inherit;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    text-align: right;
+    color: var(--text);
+    background: var(--panel-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 5px 6px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="number"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  input[type="number"]:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Hide the up/down spinners on number inputs */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  /* ---------- sliders ---------- */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 24px;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+    display: block;
+  }
+  input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+      var(--accent) 0 var(--fill, 0%),
+      var(--track) var(--fill, 0%) 100%);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -5.5px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 3px solid var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    transition: transform .1s;
+  }
+  input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }
+
+  input[type="range"]::-moz-range-track {
+    height: 5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+      var(--accent) 0 var(--fill, 0%),
+      var(--track) var(--fill, 0%) 100%);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 3px solid var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  input[type="range"]:focus-visible { outline: none; }
+
+  /* ---------- transport ---------- */
+  .seek {
+    flex: 1 1 140px;
+    min-width: 90px;
+  }
+
+  .mono {
+    font-variant-numeric: tabular-nums;
+    font-size: .78rem;
+    font-weight: 700;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  /* ---------- EQ ---------- */
+  .eq-panel { padding: 0; }
+  .eq-summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 11px 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    user-select: none;
+  }
+  .eq-summary::-webkit-details-marker { display: none; }
+  .eq-summary::before {
+    content: '▸';
+    color: var(--accent);
+    font-size: .76rem;
+    transition: transform .15s;
+  }
+  .eq-panel[open] .eq-summary::before { transform: rotate(90deg); }
+  .eq-current {
+    margin-left: auto;
+    font-size: .74rem;
+    color: var(--text-faint);
+    font-weight: 700;
+  }
+  .eq-body {
+    padding: 0 13px 12px;
+    display: grid;
+    gap: 7px;
+  }
+  .eq-presets-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .eq-presets-row select {
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--panel-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+  .eq-presets-row select:focus { outline: none; border-color: var(--accent); }
+  .eq-band {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .eq-label {
+    width: 38px;
+    flex: 0 0 auto;
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--text-dim);
+  }
+  .eq-band input[type="range"] { flex: 1 1 auto; }
+  .eq-band .num-inline input[type="number"] { width: 50px; }
+
+  /* ---------- export ---------- */
+  .export-status {
+    font-size: .76rem;
+    color: var(--text-faint);
+    margin-top: 8px;
+    min-height: 1.1em;
+  }
+  .export-status.err { color: var(--danger); }
+
+  .fmt-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  /* ---------- drop zone ---------- */
+  .drop.over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header class="head">
+    <h1>Speed &amp; Reverb Studio</h1>
+    <p class="sub">Load an audio file and adjust speed, reverb, volume, and EQ.</p>
+  </header>
+
+  <!-- ===== FILE ===== -->
+  <section class="panel drop" id="dropZone">
+    <div class="row">
+      <button class="btn primary" id="pickBtn">Choose audio file</button>
+      <button class="help" aria-label="About file loading"
+        data-tip="Pick any file your browser can decode — mp3, wav, ogg, m4a, flac, opus… Playback starts the instant it loads and loops forever. You can also drag & drop a file onto this panel.">?</button>
+      <span class="fname" id="fileName">No file loaded</span>
+    </div>
+    <input type="file" id="fileInput" accept="audio/*" hidden>
+  </section>
+
+  <!-- ===== TRANSPORT ===== -->
+  <section class="panel">
+    <div class="row">
+      <button class="btn" id="playBtn" disabled aria-label="Play or pause">▶</button>
+      <button class="help" aria-label="About playback"
+        data-tip="Pause / resume. The track loops automatically, so tweaking settings never interrupts the sound. Drag the bar to scrub anywhere in the track — it works whether you're playing or paused.">?</button>
+      <input type="range" class="seek" id="seek" min="0" max="1" step="0.001" value="0" disabled aria-label="Seek">
+      <span class="mono" id="timeLabel">0:00 / 0:00</span>
+    </div>
+  </section>
+
+  <!-- ===== SPEED ===== -->
+  <section class="panel" id="panelSpeed">
+    <div class="ctl-head">
+      <span class="ctl-title">Speed</span>
+      <button class="help" aria-label="About speed"
+        data-tip="Playback rate from 0.25× to 2×. Speed is tied to pitch: 0.85× plays slower and deeper, 1.1× faster and brighter. The quick buttons jump straight to the usual suspects.">?</button>
+      <div class="chips">
+        <button class="chip" data-speed="0.5">0.5×</button>
+        <button class="chip" data-speed="0.85">0.85×</button>
+        <button class="chip" data-speed="1">1×</button>
+        <button class="chip" data-speed="1.1">1.1×</button>
+        <button class="chip" data-speed="1.2">1.2×</button>
+        <button class="chip" data-speed="2">2×</button>
+      </div>
+      <div class="num-inline">
+        <input type="number" id="speedNum" min="0.25" max="2" step="0.01" value="0.85">
+        <span class="unit">×</span>
+      </div>
+    </div>
+    <input type="range" id="speedRange" min="0.25" max="2" step="0.01" value="0.85">
+  </section>
+
+  <!-- ===== REVERB ===== -->
+  <section class="panel" id="panelReverb">
+    <div class="ctl-head">
+      <span class="ctl-title">Reverb</span>
+      <button class="help" aria-label="About reverb"
+        data-tip="One knob, many moving parts. Each 1% step retunes the whole reverb engine at once: wet/dry mix, decay time (≈0.3 s → 3.4 s), pre-delay, early-reflection level, high-frequency damping, low-end roll-off and makeup gain.">?</button>
+      <div class="chips">
+        <button class="chip" data-rev="0">0%</button>
+        <button class="chip" data-rev="20">20%</button>
+        <button class="chip" data-rev="30">30%</button>
+        <button class="chip" data-rev="40">40%</button>
+        <button class="chip" data-rev="60">60%</button>
+      </div>
+      <div class="num-inline">
+        <input type="number" id="revNum" min="0" max="100" step="1" value="40">
+        <span class="unit">%</span>
+      </div>
+    </div>
+    <input type="range" id="revRange" min="0" max="100" step="1" value="40">
+  </section>
+
+  <!-- ===== VOLUME ===== -->
+  <section class="panel" id="panelVolume">
+    <div class="ctl-head">
+      <span class="ctl-title">Volume</span>
+      <button class="help" aria-label="About volume"
+        data-tip="Output level from 0% to 200%. 100% is unity gain; above that is a clean boost. Exports use this exact level too — if the result exceeds full scale it will be clipped.">?</button>
+      <div class="chips">
+        <button class="chip" data-vol="50">50%</button>
+        <button class="chip" data-vol="100">100%</button>
+        <button class="chip" data-vol="150">150%</button>
+        <button class="chip" data-vol="200">200%</button>
+      </div>
+      <div class="num-inline">
+        <input type="number" id="volNum" min="0" max="200" step="1" value="100">
+        <span class="unit">%</span>
+      </div>
+    </div>
+    <input type="range" id="volRange" min="0" max="200" step="1" value="100">
+  </section>
+
+  <!-- ===== EQ (collapsible) ===== -->
+  <details class="panel eq-panel" id="panelEQ">
+    <summary class="eq-summary">
+      <span class="ctl-title">EQ</span>
+      <button class="help" aria-label="About EQ"
+        data-tip="Three-band tone control: low shelf at 100 Hz, a peaking mid at 1 kHz, and a high shelf at 8 kHz, each ±12 dB. Pick a preset for quick shaping, or move any band to go custom. The EQ is applied to the full mix, before the output volume.">?</button>
+      <span class="eq-current" id="eqCurrent">Flat</span>
+    </summary>
+    <div class="eq-body">
+      <div class="eq-presets-row">
+        <span class="eq-label">Preset</span>
+        <select id="eqPreset">
+          <option value="custom">Custom</option>
+          <option value="flat">Flat</option>
+          <option value="bass">Bass Boost</option>
+          <option value="basscut">Bass Cut</option>
+          <option value="vocal">Vocal</option>
+          <option value="bright">Bright</option>
+          <option value="warm">Warm</option>
+          <option value="lofi">Lo-Fi</option>
+          <option value="radio">Radio</option>
+          <option value="vshape">V-Shape</option>
+          <option value="loudness">Loudness</option>
+        </select>
+      </div>
+      <div class="eq-band">
+        <span class="eq-label">Low</span>
+        <input type="range" id="eqLowRange" min="-12" max="12" step="0.5" value="0">
+        <div class="num-inline">
+          <input type="number" id="eqLowNum" min="-12" max="12" step="0.5" value="0">
+          <span class="unit">dB</span>
+        </div>
+      </div>
+      <div class="eq-band">
+        <span class="eq-label">Mid</span>
+        <input type="range" id="eqMidRange" min="-12" max="12" step="0.5" value="0">
+        <div class="num-inline">
+          <input type="number" id="eqMidNum" min="-12" max="12" step="0.5" value="0">
+          <span class="unit">dB</span>
+        </div>
+      </div>
+      <div class="eq-band">
+        <span class="eq-label">High</span>
+        <input type="range" id="eqHighRange" min="-12" max="12" step="0.5" value="0">
+        <div class="num-inline">
+          <input type="number" id="eqHighNum" min="-12" max="12" step="0.5" value="0">
+          <span class="unit">dB</span>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- ===== SHARE / EXPORT ===== -->
+  <section class="panel" id="panelExport">
+    <div class="ctl-head">
+      <span class="ctl-title">Share &amp; Export</span>
+      <button class="help" aria-label="About export"
+        data-tip="Renders exactly one pass of the track with the current speed, reverb, volume and EQ — plus the reverb tail ringing out afterwards — and encodes it as either a 192 kbps MP3 or a 16-bit stereo WAV. Looping is not baked in. “Share” uses the system share sheet when available and falls back to a download.">?</button>
+    </div>
+    <div class="fmt-row">
+      <button class="btn fmt-btn on" data-fmt="mp3">MP3</button>
+      <button class="btn fmt-btn" data-fmt="wav">WAV</button>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="downloadBtn" disabled>⬇</button>
+      <button class="btn" id="shareBtn" disabled>🔗</button>
+    </div>
+    <div class="export-status" id="exportStatus"></div>
+  </section>
+
+</div>
+
+<div class="tooltip" id="tooltip" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================================================================
+     Helpers
+     ================================================================ */
+  const $  = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  const fmtTime = s => {
+    if (!isFinite(s) || s < 0) s = 0;
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${String(sec).padStart(2, '0')}`;
+  };
+
+  const fmtMB = bytes => (bytes / 1048576).toFixed(1) + ' MB';
+  const fmtDb = v => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
+
+  /* ================================================================
+     Tooltips
+     ================================================================ */
+  const tipEl = $('#tooltip');
+  let tipOwner = null;
+
+  function showTip(el) {
+    tipOwner = el;
+    tipEl.textContent = el.dataset.tip || '';
+    tipEl.style.visibility = 'hidden';
+    tipEl.hidden = false;
+    const r = el.getBoundingClientRect();
+    const t = tipEl.getBoundingClientRect();
+    let left = r.left + r.width / 2 - t.width / 2;
+    left = clamp(left, 8, window.innerWidth - t.width - 8);
+    let top = r.top - t.height - 10;
+    if (top < 8) top = r.bottom + 10;
+    tipEl.style.left = left + 'px';
+    tipEl.style.top  = top  + 'px';
+    tipEl.style.visibility = 'visible';
+  }
+  function hideTip(el) {
+    if (el && el !== tipOwner) return;
+    tipOwner = null;
+    tipEl.hidden = true;
+  }
+
+  document.addEventListener('pointerover', e => {
+    const h = e.target.closest && e.target.closest('.help');
+    if (h) showTip(h);
+  });
+  document.addEventListener('pointerout', e => {
+    const h = e.target.closest && e.target.closest('.help');
+    if (h) hideTip(h);
+  });
+  document.addEventListener('focusin', e => {
+    const h = e.target.closest && e.target.closest('.help');
+    if (h) showTip(h);
+  });
+  document.addEventListener('focusout', e => {
+    const h = e.target.closest && e.target.closest('.help');
+    if (h) hideTip(h);
+  });
+  window.addEventListener('scroll', () => hideTip(), true);
+  window.addEventListener('resize', () => hideTip());
+
+  /* ================================================================
+     State
+     ================================================================ */
+  const state = {
+    speed: 0.85,
+    reverb: 40,
+    volume: 100,
+    eq: { low: 0, mid: 0, high: 0 }
+  };
+
+  /* ================================================================
+     EQ presets
+     ================================================================ */
+  const EQ_PRESETS = {
+    flat:     { name: 'Flat',       bands: [0, 0, 0] },
+    bass:     { name: 'Bass Boost', bands: [6, 0, 0] },
+    basscut:  { name: 'Bass Cut',   bands: [-6, 0, 0] },
+    vocal:    { name: 'Vocal',      bands: [-2, 3, 2] },
+    bright:   { name: 'Bright',     bands: [0, 0, 6] },
+    warm:     { name: 'Warm',       bands: [3, 0, -3] },
+    lofi:     { name: 'Lo-Fi',      bands: [4, -3, -6] },
+    radio:    { name: 'Radio',      bands: [-8, 5, -8] },
+    vshape:   { name: 'V-Shape',    bands: [5, -3, 5] },
+    loudness: { name: 'Loudness',   bands: [4, 0, 3] }
+  };
+
+  function normPreset(s) {
+    let n = String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (n === 'bassboost') n = 'bass';
+    if (n === 'v' || n === 'vshape') n = 'vshape';
+    return n;
+  }
+
+  /* ================================================================
+     URL parameters (?s=…&r=…&v=…&eq=…&eqp=…&h=…   or after #)
+     ================================================================ */
+  function parseParams() {
+    const out = {};
+    const sources = [];
+    if (location.search) sources.push(location.search.slice(1));
+    if (location.hash) sources.push(location.hash.slice(1));
+    for (const src of sources) {
+      for (const pair of src.split(/[&;]/)) {
+        if (!pair) continue;
+        const eq = pair.indexOf('=');
+        if (eq === -1) continue;
+        const k = decodeURIComponent(pair.slice(0, eq)).trim().toLowerCase();
+        const v = decodeURIComponent(pair.slice(eq + 1)).trim();
+        if (k) out[k] = v;
+      }
+    }
+    return out;
+  }
+
+  (function applyUrlParams() {
+    const p = parseParams();
+
+    if (p.s !== undefined) {
+      const v = parseFloat(p.s);
+      if (isFinite(v)) state.speed = clamp(v, 0.25, 2);
+    }
+    if (p.r !== undefined) {
+      const v = parseFloat(p.r);
+      if (isFinite(v)) state.reverb = clamp(Math.round(v), 0, 100);
+    }
+    if (p.v !== undefined) {
+      const v = parseFloat(p.v);
+      if (isFinite(v)) state.volume = clamp(Math.round(v), 0, 200);
+    }
+
+    // EQ preset first, then explicit bands override it
+    if (p.eqp !== undefined) {
+      const key = normPreset(p.eqp);
+      if (EQ_PRESETS[key]) {
+        const b = EQ_PRESETS[key].bands;
+        state.eq = { low: b[0], mid: b[1], high: b[2] };
+      }
+    }
+    if (p.eq !== undefined) {
+      const parts = p.eq.split(',').map(x => parseFloat(x));
+      if (parts.length >= 1 && isFinite(parts[0])) state.eq.low  = clamp(parts[0], -12, 12);
+      if (parts.length >= 2 && isFinite(parts[1])) state.eq.mid  = clamp(parts[1], -12, 12);
+      if (parts.length >= 3 && isFinite(parts[2])) state.eq.high = clamp(parts[2], -12, 12);
+    }
+
+    const hide = (p.h || '').toLowerCase();
+    if (hide.includes('s')) $('#panelSpeed').classList.add('hidden');
+    if (hide.includes('r')) $('#panelReverb').classList.add('hidden');
+    if (hide.includes('v')) $('#panelVolume').classList.add('hidden');
+    if (hide.includes('e')) $('#panelExport').classList.add('hidden');
+    if (hide.includes('q')) $('#panelEQ').classList.add('hidden');
+  })();
+
+  /* ================================================================
+     Reverb parameter mapping — ONE knob drives many metrics
+     ================================================================ */
+  function reverbParams(p) {
+    return {
+      p,
+      t60:  0.30 + 3.10 * Math.pow(p, 1.15),
+      pre:  0.002 + 0.050 * Math.pow(p, 1.40),
+      wet:  0.95 * Math.pow(p, 1.30),
+      dry:  1.00 - 0.45 * Math.pow(p, 0.80),
+      hp:   140 + 120 * p,
+      lp:   16000 - 11500 * Math.pow(p, 0.75),
+      comp: 1 / (1 + 0.35 * p)
+    };
+  }
+
+  /* ================================================================
+     Impulse response generation
+     ================================================================ */
+  function buildIR(context, r) {
+    const sr = context.sampleRate;
+    const preN  = Math.max(0, Math.floor(r.pre * sr));
+    const tailN = Math.max(1, Math.ceil(r.t60 * 1.15 * sr));
+    const len   = preN + tailN;
+    const ir = context.createBuffer(2, len, sr);
+    const k     = 6.9078 / r.t60;
+    const alpha = 0.92 - 0.60 * r.p;
+    const erTime  = [0.006, 0.011, 0.017, 0.024, 0.034, 0.047, 0.061];
+    const erGain  = [0.55, -0.46, 0.38, -0.30, 0.24, -0.19, 0.14];
+    const erScale = 0.30 + 0.55 * r.p;
+
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      let y = 0;
+      for (let i = 0; i < tailN; i++) {
+        const t   = i / sr;
+        const env = Math.exp(-k * t);
+        const att = Math.min(1, t / 0.005);
+        const n   = Math.random() * 2 - 1;
+        y += alpha * (n - y);
+        d[preN + i] = y * env * att;
+      }
+      for (let j = 0; j < erTime.length; j++) {
+        const off = preN + Math.floor(erTime[j] * (0.75 + 0.5 * r.p) * (1 + 0.07 * ch) * sr);
+        if (off < len) d[off] += erGain[j] * erScale;
+      }
+      let energy = 0;
+      for (let i = 0; i < len; i++) energy += d[i] * d[i];
+      if (energy > 0) {
+        const s = 1 / Math.sqrt(energy);
+        for (let i = 0; i < len; i++) d[i] *= s;
+      }
+    }
+    return ir;
+  }
+
+  /* ================================================================
+     Audio graph
+     ================================================================ */
+  let ctx = null;
+  let nodes = null;
+  let buffer = null;
+  let srcNode = null;
+  let playing = false;
+  let anchorPos = 0;
+  let anchorTime = 0;
+  let anchorSpeed = 0.85;
+  let audioReady = null;
+  let irTimer = 0;
+  let busyExport = false;
+
+  function ensureAudio() {
+    if (audioReady) return audioReady;
+    audioReady = (async () => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+
+      const dry  = ctx.createGain();
+      const conv = ctx.createConvolver();
+      conv.normalize = false;
+      const hp   = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140; hp.Q.value = 0.7;
+      const lp   = ctx.createBiquadFilter(); lp.type = 'lowpass';  lp.frequency.value = 16000; lp.Q.value = 0.7;
+      const wet  = ctx.createGain(); wet.gain.value = 0;
+      const sum  = ctx.createGain(); sum.gain.value = 1;
+      const vol  = ctx.createGain(); vol.gain.value = state.volume / 100;
+
+      const eqLow  = ctx.createBiquadFilter(); eqLow.type = 'lowshelf';  eqLow.frequency.value = 100;
+      const eqMid  = ctx.createBiquadFilter(); eqMid.type = 'peaking';   eqMid.frequency.value = 1000; eqMid.Q.value = 1;
+      const eqHigh = ctx.createBiquadFilter(); eqHigh.type = 'highshelf'; eqHigh.frequency.value = 8000;
+      eqLow.gain.value  = state.eq.low;
+      eqMid.gain.value  = state.eq.mid;
+      eqHigh.gain.value = state.eq.high;
+
+      dry.connect(sum);
+      conv.connect(hp); hp.connect(lp); lp.connect(wet); wet.connect(sum);
+      sum.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(vol);
+      vol.connect(ctx.destination);
+
+      nodes = { dry, conv, hp, lp, wet, sum, vol, eqLow, eqMid, eqHigh };
+
+      applyReverb(true);
+      applyEQ(true);
+    })();
+    return audioReady;
+  }
+
+  function applyReverb(immediate) {
+    if (!ctx || !nodes) return;
+    const r  = reverbParams(state.reverb / 100);
+    const t  = ctx.currentTime;
+    const tc = immediate ? 0.001 : 0.04;
+    nodes.wet.gain.setTargetAtTime(r.wet, t, tc);
+    nodes.dry.gain.setTargetAtTime(r.dry, t, tc);
+    nodes.sum.gain.setTargetAtTime(r.comp, t, tc);
+    nodes.hp.frequency.setTargetAtTime(r.hp, t, tc);
+    nodes.lp.frequency.setTargetAtTime(r.lp, t, tc);
+
+    clearTimeout(irTimer);
+    if (immediate) setIR(r);
+    else irTimer = setTimeout(() => setIR(r), 90);
+  }
+
+  function setIR(r) {
+    if (!ctx || !nodes) return;
+    nodes.conv.buffer = buildIR(ctx, r);
+  }
+
+  function applyEQ(immediate) {
+    if (!ctx || !nodes || !nodes.eqLow) return;
+    const t  = ctx.currentTime;
+    const tc = immediate ? 0.001 : 0.03;
+    nodes.eqLow.gain.setTargetAtTime(state.eq.low, t, tc);
+    nodes.eqMid.gain.setTargetAtTime(state.eq.mid, t, tc);
+    nodes.eqHigh.gain.setTargetAtTime(state.eq.high, t, tc);
+  }
+
+  /* ================================================================
+     Transport
+     ================================================================ */
+  function currentPos() {
+    if (!buffer) return 0;
+    const dur = buffer.duration || 1;
+    if (!playing || !ctx || !srcNode) return ((anchorPos % dur) + dur) % dur;
+    const elapsed = ctx.currentTime - anchorTime;
+    const raw = anchorPos + elapsed * anchorSpeed;
+    return ((raw % dur) + dur) % dur;
+  }
+
+  function killSource() {
+    if (!srcNode) return;
+    try { srcNode.stop(); } catch (e) {}
+    try { srcNode.disconnect(); } catch (e) {}
+    srcNode = null;
+  }
+
+  function startSource(offset) {
+    if (!buffer || !ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    killSource();
+
+    const s = ctx.createBufferSource();
+    s.buffer = buffer;
+    s.loop = true;
+    s.loopStart = 0;
+    s.loopEnd = buffer.duration;
+    s.playbackRate.value = state.speed;
+
+    s.connect(nodes.dry);
+    s.connect(nodes.conv);
+
+    const dur = buffer.duration;
+    anchorPos   = ((offset % dur) + dur) % dur;
+    anchorTime  = ctx.currentTime;
+    anchorSpeed = state.speed;
+
+    s.start(0, anchorPos);
+    srcNode = s;
+    playing = true;
+    updatePlayBtn();
+  }
+
+  function pausePlayback() {
+    if (!srcNode) return;
+    anchorPos = currentPos();
+    killSource();
+    playing = false;
+    updatePlayBtn();
+  }
+
+  function togglePlay() {
+    if (!buffer) return;
+    if (playing) pausePlayback();
+    else startSource(anchorPos);
+  }
+
+  function seekTo(pos) {
+    if (!buffer) return;
+    pos = clamp(pos, 0, buffer.duration);
+    anchorPos = pos;
+    anchorTime = ctx ? ctx.currentTime : 0;
+    anchorSpeed = state.speed;
+    if (playing) startSource(pos);
+  }
+
+  function updatePlayBtn() {
+    const b = $('#playBtn');
+    b.textContent = playing ? '❚❚' : '▶';
+    b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+
+  /* ================================================================
+     Parameter setters
+     ================================================================ */
+  function setSpeed(v, src) {
+    state.speed = clamp(v, 0.25, 2);
+    if (srcNode && buffer && ctx && playing) {
+      const pos = currentPos();
+      anchorPos = pos;
+      anchorTime = ctx.currentTime;
+      anchorSpeed = state.speed;
+      srcNode.playbackRate.setTargetAtTime(state.speed, ctx.currentTime, 0.015);
+    } else {
+      anchorSpeed = state.speed;
+    }
+    refreshUI(src);
+  }
+
+  function setReverb(v, src) {
+    state.reverb = clamp(Math.round(v), 0, 100);
+    applyReverb(false);
+    refreshUI(src);
+  }
+
+  function setVolume(v, src) {
+    state.volume = clamp(Math.round(v), 0, 200);
+    if (nodes && ctx) {
+      nodes.vol.gain.setTargetAtTime(state.volume / 100, ctx.currentTime, 0.02);
+    }
+    refreshUI(src);
+  }
+
+  function onEQInput(which, value, src) {
+    const eq = { low: state.eq.low, mid: state.eq.mid, high: state.eq.high };
+    eq[which] = clamp(value, -12, 12);
+    state.eq = eq;
+    applyEQ(false);
+    refreshEQ(src);
+  }
+
+  /* ================================================================
+     UI sync
+     ================================================================ */
+  const speedRange = $('#speedRange');
+  const speedNum   = $('#speedNum');
+  const revRange   = $('#revRange');
+  const revNum     = $('#revNum');
+  const volRange   = $('#volRange');
+  const volNum     = $('#volNum');
+  const seekEl     = $('#seek');
+  const eqPresetSel = $('#eqPreset');
+  const eqCurrentEl = $('#eqCurrent');
+
+  function paintRange(el) {
+    const min = parseFloat(el.min), max = parseFloat(el.max), v = parseFloat(el.value);
+    const pct = max > min ? ((v - min) / (max - min) * 100) : 0;
+    el.style.setProperty('--fill', pct + '%');
+  }
+
+  function refreshUI(except) {
+    speedRange.value = state.speed; paintRange(speedRange);
+    revRange.value   = state.reverb; paintRange(revRange);
+    volRange.value   = state.volume; paintRange(volRange);
+
+    if (except !== 'speedNum') speedNum.value = state.speed.toFixed(2);
+    if (except !== 'revNum')   revNum.value   = String(state.reverb);
+    if (except !== 'volNum')   volNum.value   = String(state.volume);
+
+    $$('.chip').forEach(c => {
+      let on = false;
+      if (c.dataset.speed !== undefined) on = Math.abs(parseFloat(c.dataset.speed) - state.speed) < 0.005;
+      if (c.dataset.rev   !== undefined) on = Math.abs(parseFloat(c.dataset.rev) - state.reverb) < 0.5;
+      if (c.dataset.vol   !== undefined) on = Math.abs(parseFloat(c.dataset.vol) - state.volume) < 0.5;
+      c.classList.toggle('on', on);
+    });
+
+    updateEstimates();
+  }
+
+  function detectPreset() {
+    for (const k in EQ_PRESETS) {
+      const b = EQ_PRESETS[k].bands;
+      if (Math.abs(b[0] - state.eq.low) < 0.05 &&
+          Math.abs(b[1] - state.eq.mid) < 0.05 &&
+          Math.abs(b[2] - state.eq.high) < 0.05) return k;
+    }
+    return 'custom';
+  }
+
+  function refreshEQ(except) {
+    const setRange = (id, v) => {
+      if (except === id) return;
+      const el = document.getElementById(id);
+      el.value = v;
+      paintRange(el);
+    };
+    const setNum = (id, v) => {
+      if (except === id) return;
+      document.getElementById(id).value = fmtDb(v);
+    };
+
+    setRange('eqLowRange', state.eq.low);
+    setNum  ('eqLowNum',   state.eq.low);
+    setRange('eqMidRange', state.eq.mid);
+    setNum  ('eqMidNum',   state.eq.mid);
+    setRange('eqHighRange', state.eq.high);
+    setNum  ('eqHighNum',  state.eq.high);
+
+    const key = detectPreset();
+    eqPresetSel.value = key;
+    eqCurrentEl.textContent = key === 'custom' ? 'Custom' : EQ_PRESETS[key].name;
+  }
+
+  /* ================================================================
+     Export estimates — shown inside the format buttons
+     ================================================================ */
+  function exportDuration() {
+    if (!buffer) return 0;
+    const trackDur = buffer.duration / state.speed;
+    const r = reverbParams(state.reverb / 100);
+    const tail = Math.min(r.t60 * 1.15, 4);
+    return trackDur + tail + 0.15;
+  }
+
+  function updateEstimates() {
+    const fmtBtns = $$('.fmt-btn');
+    if (!buffer) {
+      fmtBtns.forEach(b => {
+        b.textContent = b.dataset.fmt === 'mp3' ? 'MP3' : 'WAV';
+      });
+      return;
+    }
+    const dur = exportDuration();
+    const sr = buffer.sampleRate;
+    const wavBytes = 44 + Math.ceil(dur * sr) * 2 * 2;
+    const mp3Bytes = dur * (192000 / 8);
+
+    fmtBtns.forEach(b => {
+      if (b.dataset.fmt === 'mp3') b.textContent = `MP3 (${fmtMB(mp3Bytes)})`;
+      else b.textContent = `WAV (${fmtMB(wavBytes)})`;
+    });
+  }
+
+  /* ================================================================
+     UI wiring
+     ================================================================ */
+  speedRange.addEventListener('input', () => setSpeed(parseFloat(speedRange.value), 'speedRange'));
+  speedNum.addEventListener('input', () => {
+    const v = parseFloat(speedNum.value);
+    if (isFinite(v)) setSpeed(v, 'speedNum');
+  });
+  speedNum.addEventListener('change', () => refreshUI());
+
+  revRange.addEventListener('input', () => setReverb(parseFloat(revRange.value), 'revRange'));
+  revNum.addEventListener('input', () => {
+    const v = parseFloat(revNum.value);
+    if (isFinite(v)) setReverb(v, 'revNum');
+  });
+  revNum.addEventListener('change', () => refreshUI());
+
+  volRange.addEventListener('input', () => setVolume(parseFloat(volRange.value), 'volRange'));
+  volNum.addEventListener('input', () => {
+    const v = parseFloat(volNum.value);
+    if (isFinite(v)) setVolume(v, 'volNum');
+  });
+  volNum.addEventListener('change', () => refreshUI());
+
+  $$('.chip').forEach(c => {
+    c.addEventListener('click', () => {
+      if (c.dataset.speed !== undefined) setSpeed(parseFloat(c.dataset.speed));
+      if (c.dataset.rev   !== undefined) setReverb(parseFloat(c.dataset.rev));
+      if (c.dataset.vol   !== undefined) setVolume(parseFloat(c.dataset.vol));
+    });
+  });
+
+  /* EQ wiring */
+  ['Low', 'Mid', 'High'].forEach(band => {
+    const lower = band.toLowerCase();
+    const range = document.getElementById('eq' + band + 'Range');
+    const num   = document.getElementById('eq' + band + 'Num');
+
+    range.addEventListener('input', () => {
+      paintRange(range);
+      onEQInput(lower, parseFloat(range.value), range.id);
+    });
+    num.addEventListener('input', () => {
+      const v = parseFloat(num.value);
+      if (isFinite(v)) onEQInput(lower, v, num.id);
+    });
+    num.addEventListener('change', () => refreshEQ());
+  });
+
+  eqPresetSel.addEventListener('change', () => {
+    const k = eqPresetSel.value;
+    if (k === 'custom') return;
+    const b = EQ_PRESETS[k].bands;
+    state.eq = { low: b[0], mid: b[1], high: b[2] };
+    applyEQ(false);
+    refreshEQ();
+  });
+
+  /* Prevent the help button inside the EQ summary from toggling the panel */
+  const eqSummary = document.querySelector('#panelEQ > summary');
+  if (eqSummary) {
+    eqSummary.addEventListener('click', e => {
+      if (e.target.closest && e.target.closest('.help')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
+  }
+
+  /* Transport wiring */
+  $('#playBtn').addEventListener('click', togglePlay);
+
+  let seekActive = false;
+  seekEl.addEventListener('pointerdown', () => { seekActive = true; });
+  window.addEventListener('pointerup', () => { seekActive = false; });
+  seekEl.addEventListener('input', () => {
+    if (!buffer) return;
+    seekTo(parseFloat(seekEl.value));
+    paintRange(seekEl);
+  });
+
+  /* ================================================================
+     File loading
+     ================================================================ */
+  const fileInput = $('#fileInput');
+  const fileNameEl = $('#fileName');
+  const dropZone = $('#dropZone');
+
+  $('#pickBtn').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (f) loadFile(f);
+  });
+
+  ['dragenter', 'dragover'].forEach(ev =>
+    dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('over'); })
+  );
+  ['dragleave', 'drop'].forEach(ev =>
+    dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('over'); })
+  );
+  dropZone.addEventListener('drop', e => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadFile(f);
+  });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => e.preventDefault());
+
+  async function loadFile(file) {
+    try {
+      await ensureAudio();
+      if (ctx.state === 'suspended') await ctx.resume();
+
+      fileNameEl.textContent = 'Decoding…';
+      fileNameEl.classList.remove('loaded');
+      setExportStatus('');
+
+      const arr = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arr);
+
+      buffer = decoded;
+      anchorPos = 0;
+
+      fileNameEl.textContent = file.name;
+      fileNameEl.classList.add('loaded');
+
+      seekEl.disabled = false;
+      seekEl.min = 0;
+      seekEl.max = buffer.duration;
+      seekEl.step = Math.max(0.001, buffer.duration / 4000);
+      seekEl.value = 0;
+
+      $('#playBtn').disabled = false;
+      $('#downloadBtn').disabled = false;
+      $('#shareBtn').disabled = false;
+
+      updateEstimates();
+      startSource(0);
+    } catch (err) {
+      fileNameEl.textContent = 'Could not decode that file';
+      fileNameEl.classList.remove('loaded');
+      setExportStatus('Decode failed: ' + (err && err.message ? err.message : err), true);
+    }
+  }
+
+  /* ================================================================
+     Progress loop
+     ================================================================ */
+  const timeLabel = $('#timeLabel');
+
+  function tick() {
+    if (buffer) {
+      const pos = currentPos();
+      const dur = buffer.duration || 1;
+
+      if (!seekActive) {
+        seekEl.value = pos;
+        paintRange(seekEl);
+      }
+
+      timeLabel.textContent = `${fmtTime(pos / state.speed)} / ${fmtTime(dur / state.speed)}`;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ================================================================
+     Export — offline render, WAV + MP3 encoding
+     ================================================================ */
+  function setExportStatus(msg, isErr) {
+    const el = $('#exportStatus');
+    el.textContent = msg || '';
+    el.classList.toggle('err', !!isErr);
+  }
+
+  async function renderOffline() {
+    const sr = buffer.sampleRate;
+    const speed = state.speed;
+    const r = reverbParams(state.reverb / 100);
+    const trackDur = buffer.duration / speed;
+    const tail = Math.min(r.t60 * 1.15, 4);
+
+    const totalSec = trackDur + tail + 0.15;
+    const off = new OfflineAudioContext(2, Math.ceil(totalSec * sr), sr);
+
+    const src = off.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = speed;
+
+    const dry  = off.createGain(); dry.gain.value = r.dry;
+    const conv = off.createConvolver(); conv.normalize = false;
+    conv.buffer = buildIR(off, r);
+    const hp   = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = r.hp; hp.Q.value = 0.7;
+    const lp   = off.createBiquadFilter(); lp.type = 'lowpass';  lp.frequency.value = r.lp; lp.Q.value = 0.7;
+    const wet  = off.createGain(); wet.gain.value = r.wet;
+    const sum  = off.createGain(); sum.gain.value = r.comp;
+    const vol  = off.createGain(); vol.gain.value = state.volume / 100;
+
+    const eqLow  = off.createBiquadFilter(); eqLow.type = 'lowshelf';  eqLow.frequency.value = 100;  eqLow.gain.value = state.eq.low;
+    const eqMid  = off.createBiquadFilter(); eqMid.type = 'peaking';   eqMid.frequency.value = 1000; eqMid.Q.value = 1; eqMid.gain.value = state.eq.mid;
+    const eqHigh = off.createBiquadFilter(); eqHigh.type = 'highshelf'; eqHigh.frequency.value = 8000; eqHigh.gain.value = state.eq.high;
+
+    src.connect(dry); dry.connect(sum);
+    src.connect(conv); conv.connect(hp); hp.connect(lp); lp.connect(wet); wet.connect(sum);
+    sum.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(vol);
+    vol.connect(off.destination);
+
+    src.start(0);
+    return await off.startRendering();
+  }
+
+  function encodeWAV(buf) {
+    const chans = buf.numberOfChannels;
+    const len   = buf.length;
+    const sr    = buf.sampleRate;
+    const bytes = len * chans * 2;
+    const out   = new ArrayBuffer(44 + bytes);
+    const view  = new DataView(out);
+
+    const writeStr = (off, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + bytes, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, chans, true);
+    view.setUint32(24, sr, true);
+    view.setUint32(28, sr * chans * 2, true);
+    view.setUint16(32, chans * 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, bytes, true);
+
+    const data = [];
+    for (let c = 0; c < chans; c++) data.push(buf.getChannelData(c));
+
+    let o = 44;
+    for (let i = 0; i < len; i++) {
+      for (let c = 0; c < chans; c++) {
+        let s = data[c][i];
+        if (s > 1) s = 1; else if (s < -1) s = -1;
+        view.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        o += 2;
+      }
+    }
+    return new Blob([out], { type: 'audio/wav' });
+  }
+
+  /* ---- MP3 (lamejs, lazily loaded) ---- */
+  let lamePromise = null;
+  function loadLame() {
+    if (window.lamejs) return Promise.resolve(window.lamejs);
+    if (!lamePromise) {
+      lamePromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
+        s.onload = () => window.lamejs ? resolve(window.lamejs) : reject(new Error('MP3 encoder missing'));
+        s.onerror = () => reject(new Error('Could not load MP3 encoder'));
+        document.head.appendChild(s);
+      });
+    }
+    return lamePromise;
+  }
+
+  async function encodeMP3(audioBuffer, kbps = 192) {
+    const lame = await loadLame();
+    const channels = audioBuffer.numberOfChannels;
+    const sr = audioBuffer.sampleRate;
+    const len = audioBuffer.length;
+    const enc = new lame.Mp3Encoder(channels, sr, kbps);
+
+    const left  = audioBuffer.getChannelData(0);
+    const right = channels > 1 ? audioBuffer.getChannelData(1) : null;
+
+    const block = 1152;
+    const parts = [];
+
+    for (let i = 0; i < len; i += block) {
+      const n = Math.min(block, len - i);
+      const l16 = new Int16Array(n);
+      const r16 = right ? new Int16Array(n) : null;
+
+      for (let j = 0; j < n; j++) {
+        let l = left[i + j];
+        l = l < -1 ? -1 : l > 1 ? 1 : l;
+        l16[j] = l < 0 ? l * 32768 : l * 32767;
+
+        if (r16) {
+          let r = right[i + j];
+          r = r < -1 ? -1 : r > 1 ? 1 : r;
+          r16[j] = r < 0 ? r * 32768 : r * 32767;
+        }
+      }
+
+      const out = r16 ? enc.encodeBuffer(l16, r16) : enc.encodeBuffer(l16);
+      if (out.length) parts.push(new Uint8Array(out));
+    }
+
+    const tailBuf = enc.flush();
+    if (tailBuf.length) parts.push(new Uint8Array(tailBuf));
+
+    return new Blob(parts, { type: 'audio/mpeg' });
+  }
+
+  function selectedFormat() {
+    const active = document.querySelector('.fmt-btn.on');
+    return active ? active.dataset.fmt : 'mp3';
+  }
+
+  function outName(ext) {
+    const base = (fileNameEl.textContent || 'audio')
+      .replace(/\.[^.]+$/, '')
+      .replace(/[^\w\-]+/g, '_')
+      .slice(0, 48) || 'audio';
+    return `${base}_${state.speed.toFixed(2)}x_rev${state.reverb}_vol${state.volume}.${ext}`;
+  }
+
+  async function produceBlob(format) {
+    if (!buffer || busyExport) return null;
+    busyExport = true;
+    try {
+      setExportStatus('Rendering…');
+      const rendered = await renderOffline();
+      let blob;
+      if (format === 'mp3') {
+        setExportStatus('Encoding MP3…');
+        blob = await encodeMP3(rendered);
+      } else {
+        blob = encodeWAV(rendered);
+      }
+      setExportStatus(`Ready — ${fmtMB(blob.size)}`);
+      return blob;
+    } catch (err) {
+      setExportStatus('Export failed: ' + (err && err.message ? err.message : err), true);
+      return null;
+    } finally {
+      busyExport = false;
+    }
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  }
+
+  $('#downloadBtn').addEventListener('click', async () => {
+    const fmt = selectedFormat();
+    const blob = await produceBlob(fmt);
+    if (blob) downloadBlob(blob, outName(fmt));
+  });
+
+  $('#shareBtn').addEventListener('click', async () => {
+    const fmt = selectedFormat();
+    const blob = await produceBlob(fmt);
+    if (!blob) return;
+
+    const file = new File([blob], outName(fmt), {
+      type: fmt === 'mp3' ? 'audio/mpeg' : 'audio/wav'
+    });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Speed & Reverb Export' });
+        setExportStatus('Shared.');
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          setExportStatus('Share cancelled.');
+        }
+      }
+    } else {
+      setExportStatus('Sharing not supported here — downloading instead.');
+      downloadBlob(blob, file.name);
+    }
+  });
+
+  $$('.fmt-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.fmt-btn').forEach(b => b.classList.toggle('on', b === btn));
+    });
+  });
+
+  /* ================================================================
+     Boot
+     ================================================================ */
+  refreshUI();
+  refreshEQ();
+  updatePlayBtn();
+  tick();
+
+})();
+</script>
+</body>
+</html>

@@ -592,15 +592,15 @@
       </select>
     </div>
     <button id="summarizeBtn" class="btn ghost small" type="button"
-            title="Summarize a column">Σ Summarize</button>
+            title="Summarize a column">Σ</button>
     <button id="openBtn" class="btn ghost small" type="button"
-            title="Show the file bar">Open</button>
+            title="Show the file bar">☰</button>
     <button id="downloadBtn" class="btn ghost small" type="button"
             style="display:none"
-            title="Download the original file">Download</button>
+            title="Download the original file">⬇</button>
     <button id="copyLinkBtn" class="btn ghost small" type="button"
             style="display:none"
-            title="Copy a shareable link to this file">Copy link</button>
+            title="Copy a shareable link to this file">🔗</button>
     <select id="themeSelect" title="Theme">
       <option value="light">☀ Light</option>
       <option value="dark">☾ Dark</option>
@@ -1732,7 +1732,6 @@
 
   function syncOpenBtn() {
     const shown = document.body.classList.contains('show-topbar');
-    el.openBtn.textContent = shown ? 'Close' : 'Open';
     el.openBtn.title = shown ? 'Hide the file bar' : 'Show the file bar';
   }
 
