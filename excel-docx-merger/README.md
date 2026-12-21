@@ -620,6 +620,45 @@ link for a particular workflow.
 Values containing spaces or special characters must be URL-encoded. For
 example, encode spaces as `%20`.
 
+### Loading arguments from a text file
+
+Instead of putting every setting in the link, you can store them in a
+`.txt` file and give the page only that file's URL:
+
+<pre><code>
+https://example.com/data-merge.html#https://example.com/args.txt
+</code></pre>
+
+The file holds the arguments exactly as you would write them after the
+page address. For example, `args.txt` could contain:
+
+<pre><code>
+#hide=dc&amp;debug&amp;xlsx=https://example.com/data.xlsx
+</code></pre>
+
+The page then behaves as if it had been opened with those arguments.
+
+-   The `.txt` URL must be the only argument, after either `#` or `?`.
+    If anything else is supplied, such as
+    `?debug#https://example.com/args.txt`, the file is not loaded.
+-   The URL's path must end in `.txt` (not case-sensitive). It may have
+    its own query string, such as `args.txt?v=2`. Everything after that
+    `?`, including any `&`, is treated as part of the file's URL.
+-   The URL can be absolute or relative to the page (`#args.txt`). A
+    percent-encoded absolute URL also works.
+-   The leading `#` or `?` inside the file is optional.
+-   Line breaks and tabs in the file are removed, so you can split a
+    long argument string over several lines. You still need `&amp;` between
+    arguments.
+-   Encoding rules are the same as in a link. For example, a `&amp;` inside
+    a value must be written as `%26`.
+-   Relative `docx` and `xlsx` URLs in the file are resolved against the
+    page's address, not the text file's.
+-   The file cannot point to another arguments file.
+-   A file on a different site must permit cross-origin requests
+    (CORS). If it cannot be loaded, the page shows an error and uses
+    its default settings.
+
 ### Loading files automatically
 
   Parameter   Meaning
@@ -784,6 +823,14 @@ customizes the page title and action button.
     selected.
 -   If you are using a preset URL, confirm that the file URLs loaded
     successfully. Check debug mode for loading errors.
+
+### Settings from an arguments file are not applied
+
+-   Make sure the `.txt` URL is the only argument in the link.
+-   If an error is shown, check that the URL is correct and that its
+    server permits cross-origin (CORS) requests.
+-   Add `&amp;debug` inside the file to see which data and template files
+    are loaded.
 
 ### A merge field appears blank
 

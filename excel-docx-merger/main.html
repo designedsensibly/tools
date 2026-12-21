@@ -1139,12 +1139,12 @@ function resolveDataForRun() {
 // =====================================================================
 // URL PARAMS
 // =====================================================================
-function getUrlParams() {
+function parseArgs(search, hash) {
   const params = {};
   const sources = [];
-  if (location.search.length > 1) sources.push(location.search.slice(1));
-  if (location.hash.length > 1) {
-    let h = location.hash.slice(1);
+  if (search.length > 1) sources.push(search.slice(1));
+  if (hash.length > 1) {
+    let h = hash.slice(1);
     if (h.startsWith('?')) h = h.slice(1);
     if (h) sources.push(h);
   }
@@ -1156,6 +1156,49 @@ function getUrlParams() {
     } catch (e) { /* ignore malformed */ }
   }
   return params;
+}
+
+// If the sole ? or # argument is a .txt URL, return that URL, otherwise null.
+function getArgsFileUrl() {
+  const search = location.search.slice(1);
+  const hash = location.hash.slice(1).replace(/^\?/, '');
+  if (search && hash) return null;   // more than one argument
+  let raw = search || hash;
+  try {
+    // Also accept a percent-encoded absolute URL (https%3A%2F%2F...)
+    if (/^https?%3A/i.test(raw)) raw = decodeURIComponent(raw);
+    // A relative URL containing = or & before any ? is ordinary arguments
+    if (!/^https?:\/\//i.test(raw) && /[=&]/.test(raw.split('?')[0])) return null;
+    const url = new URL(raw, location.href);
+    return /\.txt$/i.test(url.pathname) ? url.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Fetch an arguments file and parse its contents like a URL's ? / # part.
+async function loadArgsFile(url) {
+  const resp = await fetch(url, { cache: 'no-cache' });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  // Like the browser's address bar, ignore line breaks and tabs
+  let text = (await resp.text()).replace(/[\r\n\t]/g, '').trim();
+  if (!/^[?#]/.test(text)) text = '#' + text;
+  // Placeholder base, so nothing carries over from the page's own URL
+  const parsed = new URL(text, 'http://args.invalid/');
+  return parseArgs(parsed.search, parsed.hash);
+}
+
+async function getUrlParams() {
+  const argsUrl = getArgsFileUrl();
+  if (!argsUrl) return { params: parseArgs(location.search, location.hash) };
+  try {
+    return { params: await loadArgsFile(argsUrl) };
+  } catch (e) {
+    return {
+      params: {},
+      error: `Error: could not load arguments file ${argsUrl} (${e.message || e})`,
+    };
+  }
 }
 
 function parseHideFlags(s) {
@@ -1254,7 +1297,8 @@ function applyUrlOverrides() {
 
 async function initFromUrl() {
   try {
-    state.urlParams = getUrlParams();
+    const { params, error } = await getUrlParams();
+    state.urlParams = params;
     const p = state.urlParams;
 
     state.hideFlags = parseHideFlags(p.hide);
@@ -1268,6 +1312,11 @@ async function initFromUrl() {
     } else {
       $('progressText').style.display = 'block';
       $('log').style.display = 'block';
+    }
+    // Shown even without debug, since the file may be what enables debug
+    if (error) {
+      updateProgress(0, 0, error);
+      logLine('[ERR] ' + error);
     }
 
     if (p.title !== undefined) {
