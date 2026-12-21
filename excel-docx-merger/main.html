@@ -1,0 +1,2778 @@
+<!DOCTYPE html>
+<!-- Description: Create individual (and combined) DOCX files from an excel spreadsheet, including support for repeating sections and replacing placeholder images with URLs or generated QR codes.
+     URL presets: #docx= or ?docx= (template URL), ?xlsx= (data URL),
+                  ?combine=0|1, ?joinmode=pagebreak|newlines, ?joincount=N,
+                  ?repeating=0|1, ?sheet=, ?common=, ?name=, ?sort=, ?crop=0|1
+                  ?hide=jxdvci  ?samples=0|c|d|x|cd|xd|dc|dx
+                  ?xhelp= ?dhelp= ?xtitle= ?dtitle= ?title= ?gotext= ?debug -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Data Merge: Excel → DOCX</title>
+<style>
+:root {
+  /* ------------------------------------------------------------------
+     Hues (0–360). All colours below derive from these.
+     ------------------------------------------------------------------ */
+  --hue-primary: 20;
+  --hue-accent:  --var(hue-primary);   /* focus ring / accent */
+  --hue-danger:  0;     /* red */
+  --hue-success: 120;
+
+  /* ------------------------------------------------------------------
+     Semantic colours
+     ------------------------------------------------------------------ */
+  --primary:       hsl(var(--hue-primary), 72%, 50%);
+  --primary-hover: hsl(var(--hue-primary), 72%, 42%);
+  --accent:        hsl(var(--hue-accent),  100%, 65%);
+  --focus-ring:    hsl(var(--hue-accent),  100%, 65%, 0.4);
+  --danger:        hsl(var(--hue-danger),  62%, 50%);
+  --danger-hover:  hsl(var(--hue-danger),  62%, 42%);
+  --success:       hsl(var(--hue-success), 55%, 42%);
+
+  /* ------------------------------------------------------------------
+     Neutrals — all derived from the primary hue so the whole UI
+     shares one colour temperature (light theme).
+     ------------------------------------------------------------------ */
+  --bg:            hsl(var(--hue-primary), 20%, 100%);  /* near-white, faint tint */
+  --panel:         hsl(var(--hue-primary), 16%,  97%);
+  --panel-2:       hsl(var(--hue-primary), 14%,  94%);
+  --border:        hsl(var(--hue-primary), 60%,  25%);
+  --border-2:      hsl(var(--hue-primary), 20%,  55%);
+  --text:          hsl(var(--hue-primary), 10%,  13%);
+  --text-muted:    hsl(var(--hue-primary),  8%,  28%);
+  --text-disabled: hsl(var(--hue-primary),  6%,  42%);
+  --text-inverse:  hsl(var(--hue-primary), 20%, 95%);  /* white */
+
+  /* ------------------------------------------------------------------
+     Sizing / spacing
+     ------------------------------------------------------------------ */
+  --font:       18px;
+  --font-sm:    16px;
+  --font-xs:    13.5px;
+  --font-title: 24px;
+  --font-mono:  ui-monospace, "SF Mono", Monaco, monospace;
+
+  --s1:  5px;
+  --s2:  10px;
+  --s3:  16px;
+  --s4:  22px;
+  --gap: 14px;
+
+  --radius:    6px;
+  --radius-sm: 4px;
+  --control-h: 38px;
+  --max-width: 1120px;
+  --label-w:   110px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Accent/status colours — lifted in lightness for dark surfaces */
+    --primary:       hsl(var(--hue-primary), 75%, 62%);
+    --primary-hover: hsl(var(--hue-primary), 75%, 70%);
+    --accent:        hsl(var(--hue-accent),  100%, 72%);
+    --focus-ring:    hsl(var(--hue-accent),  100%, 72%, 0.45);
+    --danger:        hsl(var(--hue-danger),  68%, 58%);
+    --danger-hover:  hsl(var(--hue-danger),  68%, 66%);
+    --success:       hsl(var(--hue-success), 50%, 55%);
+
+    /* Neutrals — dark surfaces, still tinted by the primary hue */
+    --bg:            hsl(var(--hue-primary), 18%,  4%);
+    --panel:         hsl(var(--hue-primary), 16%, 8%);
+    --panel-2:       hsl(var(--hue-primary), 15%, 12%);
+    --border:        hsl(var(--hue-primary), 30%, 40%);
+    --border-2:      hsl(var(--hue-primary), 13%, 28%);
+    --text:          hsl(var(--hue-primary), 12%, 95%);
+    --text-muted:    hsl(var(--hue-primary), 10%, 72%);
+    --text-disabled: hsl(var(--hue-primary),  8%, 56%);
+    --text-inverse:  hsl(var(--hue-primary), 20%, 100%);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  padding: var(--s4);
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: var(--font);
+  line-height: 1.5;
+  min-height: 100vh;
+  color-scheme: light dark;   /* lets native controls (scrollbars, checkboxes) match */
+}
+
+.app { max-width: var(--max-width); margin: 0 auto; }
+h1 {
+  font-size: var(--font-title);
+  font-weight: 600;
+  margin: 0 0 var(--s3);
+  letter-spacing: 0.01em;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+  align-items: start;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+.full { grid-column: 1 / -1; }
+
+@media (max-width: 820px) {
+  .layout { grid-template-columns: 1fr; }
+  .full { grid-column: 1; }
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--s3);
+}
+.panel-title {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0 0 var(--s2);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.field:last-child { margin-bottom: 0; }
+.field-label {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  min-width: var(--label-w);
+  flex-shrink: 0;
+}
+.field select { flex: 1; min-width: 0; }
+
+input[type="text"], input[type="number"], select {
+  height: var(--control-h);
+  padding: 0 var(--s2);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input[type="text"]:focus, input[type="number"]:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+input:disabled, select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+input[type="number"] { width: 72px; flex: 0 0 auto; }
+select { cursor: pointer; }
+
+.btn {
+  height: var(--control-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--border); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--text-inverse);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--text-inverse);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+.btn-sm { height: 30px; padding: 0 var(--s2); font-size: var(--font-xs); }
+
+.file-input {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: 1;
+  min-width: 0;
+}
+.file-input .filename {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.file-input .filename.has-file { color: var(--text); }
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--font-sm);
+  color: var(--text);
+}
+.check-row input[type="checkbox"],
+.check-row input[type="radio"] {
+  accent-color: var(--primary);
+  cursor: pointer;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.check-row + .check-row { margin-top: var(--s1); }
+
+.sub-options {
+  margin-top: var(--s2);
+  padding-left: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.sub-options .check-row { margin-top: 0; }
+.sub-options .field { margin-top: var(--s1); margin-bottom: 0; }
+
+.row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.progress {
+  height: 9px;
+  background: var(--panel-2);
+  border-radius: 5px;
+  overflow: hidden;
+  margin: var(--s3) 0 var(--s2);
+}
+.progress-bar {
+  height: 100%;
+  background: var(--primary);
+  width: 0%;
+  transition: width 0.15s;
+}
+.progress-text {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+.log {
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  max-height: 170px;
+  overflow-y: auto;
+  padding: var(--s2);
+  background: var(--panel-2);
+  border-radius: var(--radius-sm);
+  margin-top: var(--s2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.field-hint {
+  display: block;
+  margin-top: calc(-1 * var(--s1));
+  margin-bottom: var(--s2);
+  padding-left: calc(var(--label-w) + var(--s2));
+  font-size: var(--font-xs);
+  color: var(--text-disabled);
+  line-height: 1.4;
+  padding-top: 0px;
+  padding-bottom: 25px;
+}
+.field-hint:last-child { margin-bottom: 0; }
+
+.field-hint--tip {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.18s ease, opacity 0.18s ease;
+}
+.field:hover + .field-hint--tip,
+.field:focus-within + .field-hint--tip,
+.field-hint--tip:hover {
+  max-height: 80px;
+  opacity: 1;
+}
+
+.hint-inline {
+  margin-top: var(--s2);
+  margin-bottom: var(--s2);
+  font-size: var(--font-xs);
+  color: var(--text-disabled);
+  line-height: 1.4;
+  padding-top: 5px;
+  padding-bottom: 15px;
+}
+
+/* Hint under a full-width checkbox row (no field-label offset) */
+.hint-under-check {
+  margin-top: calc(-1 * var(--s1));
+  margin-bottom: var(--s2);
+  padding-left: calc(18px + var(--s2)); /* checkbox width + gap */
+  padding-top: 5px;
+  padding-bottom: 15px;
+  font-size: var(--font-xs);
+  color: var(--text-disabled);
+  line-height: 1.4;
+}
+
+.log:empty { display: none; }
+
+.hidden { display: none !important; }
+
+/* Go button expands to fill the panel */
+#goButton, #cancelButton { flex: 1; }
+
+/* Hide debug text unless #debug is present */
+body:not(.debug) #log { display: none; }
+body:not(.debug) #progressText { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1 id="mainTitle">Data Merge: Excel → DOCX</h1>
+
+  <div class="layout">
+
+    <!-- ================= LEFT COLUMN ================= -->
+    <div class="col">
+
+      <!-- Excel Source -->
+      <div class="panel" id="excelPanel">
+        <div class="panel-title" id="excelTitle">Excel Source</div>
+
+        <div class="field">
+          <label class="field-label">File</label>
+          <div class="file-input">
+            <label class="btn btn-sm">Choose File
+              <input type="file" id="excelInput" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+            </label>
+            <span class="filename" id="excelName">No file selected</span>
+          </div>
+        </div>
+        <div class="hint-inline hidden" id="xhelpHint"></div>
+
+        <div class="field hidden" id="sheetField">
+          <label class="field-label" for="sheetSelect">Sheet</label>
+          <select id="sheetSelect"></select>
+        </div>
+
+        <div class="row hidden" id="xlsxSampleRow" style="margin-top: var(--s2);">
+          <button class="btn btn-sm" id="xlsxSampleBtn">Download XLSX Template</button>
+        </div>
+        <div class="hint-inline hidden" id="xlsxSampleHint">
+          Headers matching the loaded DOCX template's fields (including image placeholder URLs). Fill it in and load it above.
+        </div>
+      </div>
+
+      <!-- Column Settings -->
+      <div class="panel hidden" id="columnPanel">
+        <div class="panel-title">Column Settings</div>
+
+        <div class="hidden" id="findRepeatingGroup">
+          <label class="check-row">
+            <input type="checkbox" id="findRepeating" checked>
+            <span>Find Repeating Sections</span>
+          </label>
+          <div class="hint-under-check">
+            Match rows across sheets by a common column to fill repeating sections in the template. Uncheck to use only the selected sheet.
+          </div>
+        </div>
+
+        <div class="hidden" id="commonGroup">
+          <div class="field">
+            <label class="field-label" for="colSelect">Common Column</label>
+            <select id="colSelect">
+              <option value="">(none)</option>
+            </select>
+          </div>
+          <div class="field-hint">
+            Values from this column in the main sheet will be used to match to entries in other sheets for repeating sections.
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="nameSelect">Name Column</label>
+          <select id="nameSelect">
+            <option value="">(index-based)</option>
+          </select>
+        </div>
+        <div class="field-hint">
+          Values from this column will be used as DOCX file names.
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT COLUMN ================= -->
+    <div class="col">
+
+      <!-- DOCX Template -->
+      <div class="panel" id="docxPanel">
+        <div class="panel-title" id="docxTitle">DOCX Template</div>
+
+        <div class="field">
+          <label class="field-label">File</label>
+          <div class="file-input">
+            <label class="btn btn-sm">Choose File
+              <input type="file" id="docxInput" accept=".docx" hidden>
+            </label>
+            <span class="filename" id="docxName">No file selected</span>
+          </div>
+        </div>
+        <div class="hint-inline hidden" id="dhelpHint"></div>
+
+        <!-- <div class="hint-inline">
+          For image placeholders: in Word, set the image's Alt Text to a column name
+          (e.g., <code>photo_url</code>). The URL from that column will replace the
+          placeholder, keeping its size, position and wrapping.
+        </div>
+        <div class="hint-inline">
+          For QR codes: set Alt Text to
+          <code>fg=RRGGBB bg=RRGGBB round {{ qr_url }}</code>.
+          Colours may be 6 or 8 hex digits (the 8-digit form sets alpha).
+          <code>round</code> is optional. The URL in the named column is encoded
+          as a PNG QR code (transparency preserved).
+        </div> -->
+
+        <label class="check-row" id="cropRow" style="margin-top: var(--s2);">
+          <input type="checkbox" id="cropImages" checked>
+          <span>Crop images to preserve aspect ratio</span>
+        </label>
+        <div class="hint-under-check" id="cropHint">
+          When unchecked, images stretch to fill the placeholder's box. When checked,
+          images crop to the box shape without distortion.
+        </div>
+
+        <div class="row" id="docxSampleRow" style="margin-top: var(--s2);">
+          <button class="btn btn-sm" id="sampleDownloadBtn" disabled>Download Sample</button>
+          <button class="btn btn-sm" id="sampleUseBtn" disabled>Use Sample Template</button>
+        </div>
+      </div>
+
+      <!-- Join DOCX -->
+      <div class="panel" id="joinPanel">
+        <div class="panel-title">Join DOCX Files</div>
+
+        <label class="check-row">
+          <input type="checkbox" id="joinCheck" checked>
+          <span>Combine into a single document</span>
+        </label>
+
+        <div class="sub-options" id="joinOptions">
+          <label class="check-row">
+            <input type="radio" name="joinMode" value="pagebreak" id="joinPageBreak" checked>
+            <span>By page break</span>
+          </label>
+
+          <div class="check-row">
+            <input type="radio" name="joinMode" value="newlines" id="joinNewlines">
+            <span>By</span>
+            <input type="number" id="joinCount" value="2" min="0" max="100">
+            <span>newlines</span>
+          </div>
+
+          <div class="field" style="margin-top: var(--s1);">
+            <label class="field-label" for="sortSelect">Sort by</label>
+            <select id="sortSelect">
+              <option value="">(no sort)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ================= ACTIONS (full width) ================= -->
+    <div class="panel full">
+      <div class="row">
+        <button class="btn btn-primary" id="goButton" disabled>Go</button>
+        <button class="btn btn-danger hidden" id="cancelButton">Cancel</button>
+      </div>
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-text" id="progressText">Not Running</div>
+      <div class="log" id="log"></div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/nunjucks/3.2.4/nunjucks.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+
+<script>
+// Enable UTF-8 for QR data (qrcode-generator)
+try {
+  if (window.qrcode && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) {
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  }
+} catch (e) { /* ignore */ }
+
+// =====================================================================
+// STATE
+// =====================================================================
+let DEBUG = false;
+
+const state = {
+  sheets: null,
+  primarySheet: null,
+  commonColumn: null,
+  nameColumn: null,
+  sortColumn: null,
+  findRepeating: true,
+  docxBytes: null,
+  docxIsSample: false,
+  excelName: '',
+  running: false,
+  stopFlag: false,
+  urlParams: null,
+  docxAnalysis: null,
+  cropImages: true,
+  hideFlags: { j: false, x: false, d: false, i: false, v: false, c: false },
+  samples: { allowExcel: true, allowDocx: true, excelType: 'xlsx', raw: 'xd' },
+};
+
+// Image bytes fetched during a single run, keyed by URL. Cleared at start of Go.
+const imageFetchCache = new Map();
+
+// =====================================================================
+// NUNJUCKS
+// =====================================================================
+const jinjaEnv = new nunjucks.Environment(null, {
+  autoescape: true,
+  throwOnUndefined: false,
+});
+jinjaEnv.addGlobal('get', (d, k) =>
+  (d != null && d[k] !== undefined && d[k] !== null) ? d[k] : ''
+);
+
+// =====================================================================
+// UTILITIES
+// =====================================================================
+function $(id) { return document.getElementById(id); }
+
+function isErrorMsg(msg) {
+  return /\[(ERR|FATAL|JOIN ERR|IMG ERR)\]|Error:/i.test(String(msg));
+}
+
+function updateProgress(current, total, msg) {
+  const bar = $('progressBar');
+  const text = $('progressText');
+  if (!current && !total) {
+    bar.style.width = '0%';
+    text.textContent = msg || 'Not Running';
+    if (!DEBUG) {
+      text.style.display = (msg && /Error/i.test(msg)) ? 'block' : 'none';
+    }
+    return;
+  }
+  const pct = total ? (current / total) * 100 : 0;
+  bar.style.width = pct + '%';
+  const cur = String(current).padStart(String(total).length, ' ');
+  text.textContent = `${cur} / ${total}  |  ${pct.toFixed(1)}%  |  ${msg}`;
+  if (!DEBUG) {
+    text.style.display = 'none';
+  } else {
+    text.style.display = 'block';
+  }
+}
+
+function logLine(msg) {
+  const el = $('log');
+  el.textContent += msg + '\n';
+  el.scrollTop = el.scrollHeight;
+  if (!DEBUG && isErrorMsg(msg)) {
+    const pt = $('progressText');
+    pt.textContent = msg;
+    pt.style.display = 'block';
+  }
+}
+
+function sanitizeFilename(filename, replacement = '_') {
+  if (filename == null) filename = '';
+  filename = String(filename);
+  let s = filename.replace(/[<>:"/\\|?*\x00-\x1F]/g, replacement);
+  s = s.replace(/^[ .]+|[ .]+$/g, '');
+  const reserved = new Set([
+    'CON', 'PRN', 'AUX', 'NUL',
+    ...Array.from({ length: 9 }, (_, i) => `COM${i + 1}`),
+    ...Array.from({ length: 9 }, (_, i) => `LPT${i + 1}`),
+  ]);
+  if (reserved.has(s.toUpperCase())) s += '_file';
+  return s;
+}
+
+function sanitizeSheetName(name) {
+  let s = String(name).replace(/[:\\/?*\[\]]/g, '_');
+  s = s.replace(/^'+|'+$/g, '');
+  if (s.length > 31) s = s.slice(0, 31);
+  if (!s) s = 'Sheet';
+  return s;
+}
+
+function escapeRegex(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function decodeXmlEntities(s) {
+  return String(s)
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'");
+}
+
+function restructureRow(row) {
+  const nested = {};
+  for (const [col, val] of Object.entries(row)) {
+    const keys = col.split('.');
+    let cur = nested;
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (typeof cur[keys[i]] !== 'object' || cur[keys[i]] === null || Array.isArray(cur[keys[i]])) {
+        cur[keys[i]] = {};
+      }
+      cur = cur[keys[i]];
+    }
+    cur[keys[keys.length - 1]] = val;
+  }
+  return nested;
+}
+
+function getNestedValue(d, dottedKey, defaultVal = '') {
+  if (d != null && dottedKey in d) return d[dottedKey];
+  const keys = dottedKey.split('.');
+  for (const k of keys) {
+    if (d == null) return defaultVal;
+    d = d[k];
+    if (d === undefined || d === null) return defaultVal;
+  }
+  return d;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// =====================================================================
+// IMAGE HELPERS
+// =====================================================================
+const IMAGE_EXT_MIME = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  webp: 'image/webp',
+};
+const MIME_EXT = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/webp': 'webp',
+};
+
+function extToMime(ext) {
+  return IMAGE_EXT_MIME[String(ext).toLowerCase()] || 'image/png';
+}
+function mimeToExt(mime) {
+  return MIME_EXT[String(mime || '').toLowerCase().split(';')[0]] || 'png';
+}
+
+// Parse intrinsic dimensions from common image formats.
+function getImageDimensions(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  // PNG
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) {
+    return {
+      width: (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19],
+      height: (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23],
+      ext: 'png',
+    };
+  }
+  // GIF
+  if (b.length > 10 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) {
+    return {
+      width: b[6] | (b[7] << 8),
+      height: b[8] | (b[9] << 8),
+      ext: 'gif',
+    };
+  }
+  // JPEG
+  if (b.length > 4 && b[0] === 0xFF && b[1] === 0xD8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xFF) { i++; continue; }
+      const marker = b[i + 1];
+      if (marker === 0xD9 || marker === 0xDA) break;
+      if (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
+        return {
+          height: (b[i + 5] << 8) | b[i + 6],
+          width: (b[i + 7] << 8) | b[i + 8],
+          ext: 'jpg',
+        };
+      }
+      const segLen = (b[i + 2] << 8) | b[i + 3];
+      if (segLen < 2) break;
+      i += 2 + segLen;
+    }
+  }
+  // WebP
+  if (b.length > 30 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+      b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) {
+    const chunk = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (chunk === 'VP8 ') {
+      return {
+        width: (b[26] | (b[27] << 8)) & 0x3FFF,
+        height: (b[28] | (b[29] << 8)) & 0x3FFF,
+        ext: 'webp',
+      };
+    }
+    if (chunk === 'VP8L') {
+      const w = 1 + (((b[21] & 0x3F) << 8) | b[22]);
+      const h = 1 + (((b[23] & 0x0F) << 10) | (b[24] << 2) | ((b[25] & 0xC0) >> 6));
+      return { width: w, height: h, ext: 'webp' };
+    }
+    if (chunk === 'VP8X') {
+      const w = 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
+      const h = 1 + (b[27] | (b[28] << 8) | (b[29] << 16));
+      return { width: w, height: h, ext: 'webp' };
+    }
+  }
+  return null;
+}
+
+async function fetchImage(src) {
+  if (imageFetchCache.has(src)) return imageFetchCache.get(src);
+
+  let result;
+  if (/^data:image\//i.test(src)) {
+    const m = src.match(/^data:([^;]+);base64,(.+)$/i);
+    if (!m) throw new Error('Invalid data URL');
+    const bin = atob(m[2]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    result = { bytes: bytes.buffer, ext: mimeToExt(m[1]) };
+  } else {
+    const resp = await fetch(src);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    const bytes = await blob.arrayBuffer();
+    let ext = (blob.type && blob.type.startsWith('image/'))
+      ? mimeToExt(blob.type)
+      : (src.split('?')[0].split('#')[0].split('.').pop() || 'png').toLowerCase();
+    if (!IMAGE_EXT_MIME[ext]) ext = 'png';
+    result = { bytes, ext };
+  }
+
+  imageFetchCache.set(src, result);
+  return result;
+}
+
+// Scan XML for <w:drawing> elements and their metadata.
+function findDrawings(xml) {
+  const results = [];
+  const re = /<w:drawing\b[^>]*>[\s\S]*?<\/w:drawing>/g;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    const drawingXml = m[0];
+    const docPrMatch = drawingXml.match(/<wp:docPr\b([^>]*)>/);
+    const blipMatch = drawingXml.match(/<a:blip\b[^>]*\br:embed="([^"]+)"/);
+    if (!blipMatch) continue;
+    const cxM = drawingXml.match(/<wp:extent\b[^>]*\bcx="(\d+)"/);
+    const cyM = drawingXml.match(/<wp:extent\b[^>]*\bcy="(\d+)"/);
+
+    let name = '', descr = '', id = '';
+    if (docPrMatch) {
+      const attrs = docPrMatch[1];
+      const idM = attrs.match(/\bid="([^"]+)"/);
+      const nameM = attrs.match(/\bname="([^"]+)"/);
+      const descrM = attrs.match(/\bdescr="([^"]+)"/);
+      id = idM ? idM[1] : '';
+      name = nameM ? decodeXmlEntities(nameM[1]) : '';
+      descr = descrM ? decodeXmlEntities(descrM[1]) : '';
+    }
+
+    results.push({
+      xml: drawingXml,
+      index: m.index,
+      length: drawingXml.length,
+      rId: blipMatch[1],
+      name,
+      descr,
+      id,
+      cx: cxM ? parseInt(cxM[1], 10) : 0,
+      cy: cyM ? parseInt(cyM[1], 10) : 0,
+    });
+  }
+  return results;
+}
+
+// Insert or replace <a:srcRect> inside a drawing's <a:blipFill>.
+function addSrcRectToDrawing(drawingXml, cropL, cropT, cropR, cropB) {
+  const srcRect = `<a:srcRect l="${cropL}" t="${cropT}" r="${cropR}" b="${cropB}"/>`;
+  if (/<a:srcRect\b[^>]*\/>/.test(drawingXml)) {
+    return drawingXml.replace(/<a:srcRect\b[^>]*\/>/, srcRect);
+  }
+  if (/<a:blip\b[^>]*\/>/.test(drawingXml)) {
+    return drawingXml.replace(/(<a:blip\b[^>]*\/>)/, `$1${srcRect}`);
+  }
+  if (/<a:blip\b[^>]*>[\s\S]*?<\/a:blip>/.test(drawingXml)) {
+    return drawingXml.replace(/(<a:blip\b[^>]*>[\s\S]*?<\/a:blip>)/, `$1${srcRect}`);
+  }
+  return drawingXml;
+}
+
+// Compute <a:srcRect> values (in 1/1000ths of a percent) to crop an image
+// to the target box while preserving aspect ratio (cover behavior).
+function computeCrop(srcW, srcH, targetCx, targetCy) {
+  if (!srcW || !srcH || !targetCx || !targetCy) return null;
+  const srcAspect = srcW / srcH;
+  const targetAspect = targetCx / targetCy;
+  if (Math.abs(srcAspect - targetAspect) < 0.005) return null;
+
+  let l = 0, t = 0, r = 0, b = 0;
+  if (srcAspect > targetAspect) {
+    // Source is wider: crop left/right.
+    const each = Math.round((1 - targetAspect / srcAspect) * 100000 / 2);
+    l = r = each;
+  } else {
+    // Source is taller: crop top/bottom.
+    const each = Math.round((1 - srcAspect / targetAspect) * 100000 / 2);
+    t = b = each;
+  }
+  return { l, t, r, b };
+}
+
+// =====================================================================
+// QR CODE GENERATION
+// =====================================================================
+function qrHexToRGB(hex) {
+  hex = String(hex).trim().replace('#', '');
+  if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+  if (hex.length === 8) hex = hex.slice(0, 6);
+  return [
+    parseInt(hex.slice(0, 2), 16),
+    parseInt(hex.slice(2, 4), 16),
+    parseInt(hex.slice(4, 6), 16),
+  ];
+}
+
+function qrRgbaCss(rgb, a) {
+  return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (a / 255).toFixed(4) + ')';
+}
+
+function qrRoundRectPath(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function qrCanvasToBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png');
+  });
+}
+
+function qrDrawModules(ctx, qr, count, border, scale, fgColor, bgColor) {
+  const size = (count + border * 2) * scale;
+  if (bgColor) { ctx.fillStyle = bgColor; ctx.fillRect(0, 0, size, size); }
+  ctx.fillStyle = fgColor;
+  for (let r = 0; r < count; r++) {
+    const y = (r + border) * scale;
+    for (let c = 0; c < count; c++) {
+      if (qr.isDark(r, c)) {
+        ctx.fillRect((c + border) * scale, y, scale, scale);
+      }
+    }
+  }
+}
+
+function qrApplyColors(canvas, fgRGBA, bgRGBA) {
+  const ctx = canvas.getContext('2d');
+  const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] === 0 && d[i + 1] === 0 && d[i + 2] === 0) {
+      d[i] = fgRGBA[0]; d[i + 1] = fgRGBA[1]; d[i + 2] = fgRGBA[2]; d[i + 3] = fgRGBA[3];
+    } else {
+      d[i] = bgRGBA[0]; d[i + 1] = bgRGBA[1]; d[i + 2] = bgRGBA[2]; d[i + 3] = bgRGBA[3];
+    }
+  }
+  ctx.putImageData(id, 0, 0);
+}
+
+/**
+ * Render a QR code to a canvas.
+ * opts: { data, fgHex, bgHex, fgAlpha, bgAlpha, roundCorners, targetSize }
+ */
+function qrRender(opts) {
+  if (typeof qrcode !== 'function') {
+    throw new Error('QR library not loaded');
+  }
+  const fgRGB = qrHexToRGB(opts.fgHex);
+  const bgRGB = qrHexToRGB(opts.bgHex);
+  const fgAlpha = (opts.fgAlpha === undefined || opts.fgAlpha === null) ? 255 : opts.fgAlpha;
+  const bgAlpha = (opts.bgAlpha === undefined || opts.bgAlpha === null) ? 255 : opts.bgAlpha;
+  const roundCorners = !!opts.roundCorners;
+  const targetSize = Math.max(20, opts.targetSize || 1200);
+  const opaque = fgAlpha === 255 && bgAlpha === 255;
+
+  const qr = qrcode(0, 'M');
+  qr.addData(String(opts.data));
+  qr.make();
+
+  const count = qr.getModuleCount();
+  const border = roundCorners ? 0 : 1;
+  const total = count + border * 2;
+  const scale = Math.max(1, Math.ceil(targetSize / total));
+  const size = total * scale;
+
+  let out = document.createElement('canvas');
+  out.width = out.height = size;
+  {
+    const c = out.getContext('2d');
+    if (opaque) {
+      qrDrawModules(c, qr, count, border, scale, opts.fgHex, opts.bgHex);
+    } else {
+      qrDrawModules(c, qr, count, border, scale, '#000', '#fff');
+      qrApplyColors(out, [...fgRGB, fgAlpha], [...bgRGB, bgAlpha]);
+    }
+  }
+
+  if (roundCorners) {
+    const c = out.getContext('2d');
+    c.globalCompositeOperation = 'destination-in';
+    c.beginPath();
+    qrRoundRectPath(c, 0, 0, size, size, scale);
+    c.fillStyle = '#000';
+    c.fill();
+    c.globalCompositeOperation = 'source-over';
+
+    if (bgAlpha !== 0) {
+      const pad = scale;
+      const fsize = size + pad * 2;
+      const f = document.createElement('canvas');
+      f.width = f.height = fsize;
+      const fc = f.getContext('2d');
+
+      fc.beginPath();
+      qrRoundRectPath(fc, 0, 0, fsize, fsize, scale * 2);
+      fc.fillStyle = qrRgbaCss(bgRGB, bgAlpha);
+      fc.fill();
+
+      fc.globalCompositeOperation = 'destination-out';
+      fc.beginPath();
+      qrRoundRectPath(fc, pad, pad, size, size, scale);
+      fc.fillStyle = '#000';
+      fc.fill();
+      fc.globalCompositeOperation = 'source-over';
+
+      fc.drawImage(out, pad, pad);
+      out = f;
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Pad a square QR canvas to a target aspect ratio using the background colour.
+ * This keeps QR modules square when the DOCX placeholder is not square.
+ */
+function padQrToAspect(canvas, targetAspect, bgRGB, bgAlpha) {
+  if (!targetAspect || !isFinite(targetAspect) || targetAspect <= 0) return canvas;
+  const w = canvas.width, h = canvas.height;
+  const curAspect = w / h;
+  if (Math.abs(curAspect - targetAspect) < 0.01) return canvas;
+  let outW, outH;
+  if (targetAspect > curAspect) {
+    outH = h;
+    outW = Math.round(h * targetAspect);
+  } else {
+    outW = w;
+    outH = Math.round(w / targetAspect);
+  }
+  const c = document.createElement('canvas');
+  c.width = outW; c.height = outH;
+  const ctx = c.getContext('2d');
+  if (bgAlpha > 0) {
+    ctx.fillStyle = qrRgbaCss(bgRGB, bgAlpha);
+    ctx.fillRect(0, 0, outW, outH);
+  }
+  ctx.drawImage(canvas, Math.round((outW - w) / 2), Math.round((outH - h) / 2));
+  return c;
+}
+
+async function generateQrPngBytes(opts) {
+  let canvas = qrRender({
+    data: opts.data,
+    fgHex: opts.fgHex,
+    bgHex: opts.bgHex,
+    fgAlpha: opts.fgAlpha,
+    bgAlpha: opts.bgAlpha,
+    roundCorners: opts.round,
+    targetSize: opts.targetSize,
+  });
+  if (opts.targetAspect && isFinite(opts.targetAspect) && opts.targetAspect > 0) {
+    const bgRGB = qrHexToRGB(opts.bgHex);
+    const bgAlpha = (opts.bgAlpha === undefined || opts.bgAlpha === null) ? 255 : opts.bgAlpha;
+    canvas = padQrToAspect(canvas, opts.targetAspect, bgRGB, bgAlpha);
+  }
+  const blob = await qrCanvasToBlob(canvas);
+  return { bytes: await blob.arrayBuffer(), ext: 'png' };
+}
+
+function parseQrHex(hexStr) {
+  let h = String(hexStr).toUpperCase();
+  let alpha = 255;
+  if (h.length === 8) {
+    alpha = parseInt(h.slice(6, 8), 16);
+    h = h.slice(0, 6);
+  }
+  return { hex: '#' + h, alpha };
+}
+
+/**
+ * Parse QR alt text. Accepts both:
+ *   fg=RRGGBB[AA] bg=RRGGBB[AA] [round] {{ field }}   (pre-render / analysis)
+ *   fg=RRGGBB[AA] bg=RRGGBB[AA] [round] <value>       (post-render / render)
+ * Returns { fgHex, fgAlpha, bgHex, bgAlpha, round, field, data } or null.
+ */
+function parseQrAlt(text) {
+  if (!text) return null;
+  const s = String(text).trim();
+  const m = s.match(
+    /^fg=#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})\s+bg=#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?:\s+(round))?\s+(.+)$/i
+  );
+  if (!m) return null;
+  const fg = parseQrHex(m[1]);
+  const bg = parseQrHex(m[2]);
+  const round = !!m[3];
+  const tail = m[4].trim();
+  const fm = tail.match(/^\{\{-?\s*([\w.]+)\s*(?:\|[^}]*)?\s*-?\}\}$/);
+  return {
+    fgHex: fg.hex, fgAlpha: fg.alpha,
+    bgHex: bg.hex, bgAlpha: bg.alpha,
+    round,
+    field: fm ? fm[1] : null,
+    data:  fm ? null   : tail,
+  };
+}
+
+function qrTargetSize(cx, cy) {
+  const dims = [cx || 0, cy || 0].filter(v => v > 0);
+  if (dims.length > 0) {
+    // Base resolution on the smaller dimension at 300 DPI:
+    // EMU per pixel = 914400 / 300 = 3048
+    const minDim = Math.min(...dims);
+    const px = Math.round(minDim / 3048);
+    return Math.max(300, Math.min(1600, px));
+  }
+  return 1200;
+}
+
+// =====================================================================
+// DATA-SOURCE RESOLUTION
+// =====================================================================
+function resolveDataForRun() {
+  if (!state.sheets) return null;
+  const sheetNames = Object.keys(state.sheets);
+  if (sheetNames.length <= 1) return state.sheets;
+  if (!state.findRepeating || !state.commonColumn) {
+    return { [state.primarySheet]: state.sheets[state.primarySheet] };
+  }
+  return state.sheets;
+}
+
+// =====================================================================
+// URL PARAMS
+// =====================================================================
+function getUrlParams() {
+  const params = {};
+  const sources = [];
+  if (location.search.length > 1) sources.push(location.search.slice(1));
+  if (location.hash.length > 1) {
+    let h = location.hash.slice(1);
+    if (h.startsWith('?')) h = h.slice(1);
+    if (h) sources.push(h);
+  }
+  for (const src of sources) {
+    try {
+      for (const [k, v] of new URLSearchParams(src)) {
+        params[k.toLowerCase()] = v;
+      }
+    } catch (e) { /* ignore malformed */ }
+  }
+  return params;
+}
+
+function parseHideFlags(s) {
+  const flags = { j: false, x: false, d: false, i: false, v: false, c: false };
+  if (!s) return flags;
+  for (const ch of String(s).toLowerCase()) {
+    if (ch in flags) flags[ch] = true;
+  }
+  return flags;
+}
+
+function parseSamples(s) {
+  if (s === undefined) {
+    // Default: allow both xlsx excel and docx sample (matches original behaviour)
+    return { allowExcel: true, allowDocx: true, excelType: 'xlsx', raw: 'xd' };
+  }
+  const str = String(s).toLowerCase();
+  if (str === '0') {
+    return { allowExcel: false, allowDocx: false, excelType: 'xlsx', raw: '0' };
+  }
+  const allowExcel = str.includes('c') || str.includes('x');
+  const allowDocx = str.includes('d');
+  let excelType = 'xlsx';
+  if (str.includes('x')) excelType = 'xlsx';
+  else if (str.includes('c')) excelType = 'csv';
+  return { allowExcel, allowDocx, excelType, raw: str };
+}
+
+function getExcelSampleType() {
+  const s = state.samples;
+  if (!s.allowExcel) return null;
+  if (s.excelType === 'xlsx') return 'xlsx';
+  // csv requested; if DOCX requires repeating sections, force xlsx
+  const requiresRepeating = state.docxAnalysis &&
+    state.docxAnalysis.loopPathsOrder &&
+    state.docxAnalysis.loopPathsOrder.length > 0;
+  if (requiresRepeating) return 'xlsx';
+  return 'csv';
+}
+
+async function loadXlsxFromUrl(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} for ${url}`);
+  const buf = await resp.arrayBuffer();
+  let name = 'data.xlsx';
+  try {
+    const u = new URL(url, location.href);
+    name = decodeURIComponent(u.pathname.split('/').pop() || name);
+  } catch (_) { /* ignore */ }
+
+  state.sheets = parseExcelBuffer(buf, name);
+  state.excelName = name;
+  state.primarySheet = null;
+  state.commonColumn = null;
+  state.nameColumn = null;
+  state.sortColumn = null;
+  $('excelName').textContent = name;
+  $('excelName').classList.add('has-file');
+  refreshSheetUI();
+  refreshXlsxSampleButton();
+}
+
+async function loadDocxFromUrl(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} for ${url}`);
+  const buf = await resp.arrayBuffer();
+  let name = 'template.docx';
+  try {
+    const u = new URL(url, location.href);
+    name = decodeURIComponent(u.pathname.split('/').pop() || name);
+  } catch (_) { /* ignore */ }
+
+  state.docxBytes = buf;
+  state.docxIsSample = false;
+  state.docxAnalysis = null;
+  $('docxName').textContent = name;
+  $('docxName').classList.add('has-file');
+  refreshGoButton();
+  refreshSampleButtons();
+  refreshXlsxSampleButton();
+  updateDocxAnalysis().catch(() => {});
+}
+
+function applyUrlOverrides() {
+  if (!state.sheets) return;
+  const p = state.urlParams;
+  if (!p) return;
+
+  if (p.sheet) state.primarySheet = p.sheet;
+  if (p.common) state.commonColumn = p.common;
+  if (p.name)   state.nameColumn   = p.name;
+  if (p.sort)   state.sortColumn   = p.sort;
+
+  refreshSheetUI();
+}
+
+async function initFromUrl() {
+  try {
+    state.urlParams = getUrlParams();
+    const p = state.urlParams;
+
+    state.hideFlags = parseHideFlags(p.hide);
+    state.samples = parseSamples(p.samples);
+
+    DEBUG = p.debug !== undefined && p.debug !== '0' && p.debug !== 'false';
+    document.body.classList.toggle('debug', DEBUG);
+    if (!DEBUG) {
+      $('progressText').style.display = 'none';
+      $('log').style.display = 'none';
+    } else {
+      $('progressText').style.display = 'block';
+      $('log').style.display = 'block';
+    }
+
+    if (p.title !== undefined) {
+      $('mainTitle').textContent = p.title;
+      document.title = p.title;
+    }
+    if (p.xtitle !== undefined) $('excelTitle').textContent = p.xtitle;
+    if (p.dtitle !== undefined) $('docxTitle').textContent = p.dtitle;
+    if (p.gotext !== undefined) $('goButton').textContent = p.gotext;
+    if (p.xhelp !== undefined) {
+      $('xhelpHint').textContent = p.xhelp;
+      $('xhelpHint').classList.remove('hidden');
+    }
+    if (p.dhelp !== undefined) {
+      $('dhelpHint').textContent = p.dhelp;
+      $('dhelpHint').classList.remove('hidden');
+    }
+
+    if (p.combine !== undefined) {
+      const v = !(p.combine === '0' || p.combine === 'false' || p.combine === 'off');
+      $('joinCheck').checked = v;
+      $('joinOptions').classList.toggle('hidden', !v);
+    }
+    if (p.joinmode === 'newlines') {
+      $('joinNewlines').checked = true;
+      $('joinPageBreak').checked = false;
+    } else if (p.joinmode === 'pagebreak') {
+      $('joinPageBreak').checked = true;
+      $('joinNewlines').checked = false;
+    }
+    if (p.joincount !== undefined && !isNaN(parseInt(p.joincount, 10))) {
+      $('joinCount').value = parseInt(p.joincount, 10);
+    }
+    if (p.crop !== undefined) {
+      const v = !(p.crop === '0' || p.crop === 'false' || p.crop === 'off');
+      state.cropImages = v;
+      $('cropImages').checked = v;
+    }
+    $('joinCount').disabled = !$('joinCheck').checked || !$('joinNewlines').checked;
+
+    if (p.repeating !== undefined) {
+      const v = !(p.repeating === '0' || p.repeating === 'false' || p.repeating === 'off');
+      state.findRepeating = v;
+      $('findRepeating').checked = v;
+    }
+
+    if (p.docx) {
+      try {
+        await loadDocxFromUrl(p.docx);
+        logLine(`Loaded DOCX template from URL: ${p.docx}`);
+      } catch (e) {
+        logLine(`[ERR] Failed to load docx from URL: ${e.message || e}`);
+      }
+    }
+    if (p.xlsx) {
+      try {
+        await loadXlsxFromUrl(p.xlsx);
+        logLine(`Loaded XLSX data from URL: ${p.xlsx}`);
+      } catch (e) {
+        logLine(`[ERR] Failed to load xlsx from URL: ${e.message || e}`);
+      }
+    }
+
+    applyUrlOverrides();
+  } catch (e) {
+    console.error(e);
+    logLine(`[ERR] Initialization: ${e.message || e}`);
+  } finally {
+    updateUI(false);
+  }
+}
+
+// =====================================================================
+// DATA LOADING
+// =====================================================================
+function parseExcelBuffer(buf, filename) {
+  const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  const sheets = {};
+  for (const name of wb.SheetNames) {
+    const ws = wb.Sheets[name];
+    sheets[name] = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+  }
+  if (filename.toLowerCase().endsWith('.csv')) {
+    const base = filename.replace(/\.csv$/i, '');
+    const only = wb.SheetNames[0];
+    if (only !== undefined && sheets[only]) {
+      sheets[base] = sheets[only];
+      delete sheets[only];
+    }
+  }
+  return sheets;
+}
+
+async function loadExcel(file) {
+  const buf = await file.arrayBuffer();
+  return parseExcelBuffer(buf, file.name);
+}
+
+// =====================================================================
+// GROUPING + SORT
+// =====================================================================
+function getGroupedDataframes(data, primary, commonColumn) {
+  const groupedData = {};
+  const groups = [];
+
+  for (const row of data[primary] || []) {
+    const group = commonColumn == null ? '__all__' : String(row[commonColumn] ?? '');
+    if (!groups.includes(group)) groups.push(group);
+    const restructured = restructureRow(row);
+    if (!groupedData[group]) groupedData[group] = [];
+    groupedData[group].push(restructured);
+  }
+
+  for (const [sheetName, sheet] of Object.entries(data)) {
+    if (sheetName === primary) continue;
+    for (const row of sheet) {
+      const group = commonColumn == null ? '__all__' : String(row[commonColumn] ?? '');
+      if (!(group in groupedData)) continue;
+      const restructured = restructureRow(row);
+      for (const gRow of groupedData[group]) {
+        if (!sheetName.includes('.')) {
+          if (!gRow[sheetName]) gRow[sheetName] = [];
+          gRow[sheetName].push(restructured);
+        } else {
+          const parts = sheetName.split('.');
+          let targetPath = gRow, lastTargetPath = null, lastName = null;
+          for (const targetName of parts) {
+            if (!(targetName in targetPath)) targetPath[targetName] = {};
+            lastTargetPath = targetPath;
+            lastName = targetName;
+            targetPath = targetPath[targetName];
+          }
+          if (!Array.isArray(lastTargetPath[lastName])) lastTargetPath[lastName] = [];
+          lastTargetPath[lastName].push(restructured);
+        }
+      }
+    }
+  }
+
+  const finalGrouped = [];
+  for (const group of groups) for (const row of groupedData[group]) finalGrouped.push(row);
+  return finalGrouped;
+}
+
+function sortGroupedData(groupedData, sortColumn) {
+  if (!sortColumn) return groupedData;
+  return [...groupedData].sort((a, b) => {
+    const av = getNestedValue(a, sortColumn, '');
+    const bv = getNestedValue(b, sortColumn, '');
+    const an = parseFloat(av), bn = parseFloat(bv);
+    const aNum = !isNaN(an) && String(av).trim() !== '';
+    const bNum = !isNaN(bn) && String(bv).trim() !== '';
+    if (aNum && bNum) return an - bn;
+    return String(av).localeCompare(String(bv));
+  });
+}
+
+// =====================================================================
+// DOCX RENDERING
+// =====================================================================
+function hasSplitTags(textParts) {
+  const combined = textParts.join('');
+  const tagRegex = /\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g;
+  let m;
+  while ((m = tagRegex.exec(combined)) !== null) {
+    const tag = m[0];
+    if (!textParts.some(part => part.includes(tag))) return true;
+  }
+  return false;
+}
+
+function mergeSplitJinjaTags(xml) {
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (para) => {
+    if (/<w:drawing\b|<w:pict\b|<w:object\b/.test(para)) return para;
+
+    const textParts = [];
+    para.replace(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g, (_, t) => { textParts.push(t); return ''; });
+    const combined = textParts.join('');
+    if (!/\{\{|\{%/.test(combined)) return para;
+    if (textParts.length <= 1) return para;
+    if (!hasSplitTags(textParts)) return para;
+    const pPrMatch = para.match(/<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>/);
+    const pPr = pPrMatch ? pPrMatch[0] : '';
+    const rPrMatch = para.match(/<w:r\b[^>]*>\s*(<w:rPr\b[^>]*>[\s\S]*?<\/w:rPr>)/);
+    const rPr = rPrMatch ? rPrMatch[1] : '';
+    return `<w:p>${pPr}<w:r>${rPr}<w:t xml:space="preserve">${combined}</w:t></w:r></w:p>`;
+  });
+}
+
+function resolveImageUrl(drawing, context, analysis, partName) {
+  for (const c of [drawing.descr, drawing.name]) {
+    if (!c) continue;
+    if (/^https?:\/\//i.test(c)) return c;
+    if (/^data:image\//i.test(c)) return c;
+    const val = getNestedValue(context, c, null);
+    if (val != null && typeof val === 'string') {
+      if (/^https?:\/\//i.test(val)) return val;
+      if (/^data:image\//i.test(val)) return val;
+    }
+  }
+  if (analysis && analysis.images) {
+    const a = analysis.images.find(x =>
+      x.rId === drawing.rId && (!partName || x.partName === partName)
+    );
+    if (a && a.columnName) {
+      const val = getNestedValue(context, a.columnName, null);
+      if (val != null && typeof val === 'string') {
+        if (/^https?:\/\//i.test(val)) return val;
+        if (/^data:image\//i.test(val)) return val;
+      }
+    }
+  }
+  return null;
+}
+
+function resolveImageSource(drawing, context, analysis, partName) {
+  for (const c of [drawing.descr, drawing.name]) {
+    if (!c) continue;
+    const qr = parseQrAlt(c);
+    if (qr) {
+      let data;
+      if (qr.field) {
+        const val = getNestedValue(context, qr.field, null);
+        if (val == null || String(val).trim() === '') {
+          logLine(`[QR] No value for field "${qr.field}" — placeholder left unchanged.`);
+          return null;
+        }
+        data = String(val).trim();
+      } else if (qr.data) {
+        data = qr.data;
+      } else {
+        return null;
+      }
+      return {
+        type: 'qr',
+        data,
+        fgHex: qr.fgHex, fgAlpha: qr.fgAlpha,
+        bgHex: qr.bgHex, bgAlpha: qr.bgAlpha,
+        round: qr.round,
+      };
+    }
+  }
+  const url = resolveImageUrl(drawing, context, analysis, partName);
+  if (url) return { type: 'url', url };
+  return null;
+}
+
+async function renderDocx(templateBytes, context, opts = {}) {
+  const crop = opts.cropImages !== undefined ? opts.cropImages : true;
+  const analysis = opts.analysis || null;
+
+  const zip = await JSZip.loadAsync(templateBytes);
+  const targets = [];
+  for (const name of Object.keys(zip.files)) {
+    if (/^word\/(document|header\d*|footer\d*)\.xml$/.test(name)) targets.push(name);
+  }
+  if (targets.length === 0) throw new Error("Template has no word/document.xml — not a valid .docx?");
+
+  const addedExtensions = new Set();
+  let mediaCounter = 1;
+
+  for (const name of targets) {
+    let xml = await zip.file(name).async('string');
+    xml = mergeSplitJinjaTags(xml);
+
+    const renderContext = Object.assign({}, context, { __row__: context });
+
+    let rendered;
+    try { rendered = jinjaEnv.renderString(xml, renderContext); }
+    catch (e) { throw new Error(`Template render failed in ${name}: ${e.message || e}`); }
+
+    const drawings = findDrawings(rendered);
+    if (drawings.length === 0) {
+      zip.file(name, rendered);
+      continue;
+    }
+
+    const partFilename = name.split('/').pop();
+    const relsPath = `word/_rels/${partFilename}.rels`;
+    let relsXml = zip.file(relsPath) ? await zip.file(relsPath).async('string') : '';
+    const ridToTarget = {};
+    if (relsXml) {
+      relsXml.replace(/<Relationship\b([^>]*)\/>/g, (_, attrs) => {
+        const idM = attrs.match(/\bId="([^"]+)"/);
+        const targetM = attrs.match(/\bTarget="([^"]+)"/);
+        if (idM && targetM) ridToTarget[idM[1]] = targetM[1];
+        return '';
+      });
+    }
+
+    let renderedModified = rendered;
+    let relsModified = false;
+
+    for (let i = drawings.length - 1; i >= 0; i--) {
+      const drawing = drawings[i];
+      const source = resolveImageSource(drawing, context, analysis, name);
+      if (!source) continue;
+
+      const mediaTarget = ridToTarget[drawing.rId];
+      if (!mediaTarget) continue;
+
+      let fetched;
+      try {
+        if (source.type === 'qr') {
+          fetched = await generateQrPngBytes({
+            data: source.data,
+            fgHex: source.fgHex,
+            bgHex: source.bgHex,
+            fgAlpha: source.fgAlpha,
+            bgAlpha: source.bgAlpha,
+            round: source.round,
+            targetSize: qrTargetSize(drawing.cx, drawing.cy),
+            targetAspect: (drawing.cx && drawing.cy) ? (drawing.cx / drawing.cy) : 0,
+          });
+        } else {
+          fetched = await fetchImage(source.url);
+        }
+      } catch (e) {
+        const label = source.type === 'qr' ? `QR(${source.data})` : source.url;
+        logLine(`[IMG ERR] ${label}: ${e.message || e}`);
+        continue;
+      }
+
+      const origExt = (mediaTarget.split('.').pop() || '').toLowerCase();
+      const newExt = fetched.ext || 'png';
+      const sameFormat = newExt === origExt
+        || (newExt === 'jpg' && origExt === 'jpeg')
+        || (newExt === 'jpeg' && origExt === 'jpg');
+
+      if (sameFormat) {
+        zip.file(`word/${mediaTarget}`, fetched.bytes);
+      } else {
+        const base = mediaTarget.replace(/\.[^.]+$/, '');
+        const newMediaPath = `${base}_${mediaCounter++}.${newExt}`;
+        zip.file(`word/${newMediaPath}`, fetched.bytes);
+        relsXml = relsXml.replace(
+          new RegExp(`(<Relationship\\b[^>]*\\bId="${escapeRegex(drawing.rId)}"[^>]*\\bTarget=")[^"]*(")`),
+          `$1${newMediaPath}$2`
+        );
+        relsModified = true;
+        addedExtensions.add(newExt);
+      }
+
+      if (crop && source.type !== 'qr') {
+        const dims = getImageDimensions(fetched.bytes);
+        const cropInfo = dims && computeCrop(dims.width, dims.height, drawing.cx, drawing.cy);
+        if (cropInfo) {
+          const newDrawingXml = addSrcRectToDrawing(
+            drawing.xml, cropInfo.l, cropInfo.t, cropInfo.r, cropInfo.b
+          );
+          renderedModified =
+            renderedModified.slice(0, drawing.index) +
+            newDrawingXml +
+            renderedModified.slice(drawing.index + drawing.length);
+        }
+      }
+    }
+
+    zip.file(name, renderedModified);
+    if (relsModified) zip.file(relsPath, relsXml);
+  }
+
+  if (addedExtensions.size > 0) {
+    const ctPath = '[Content_Types].xml';
+    let ctXml = await zip.file(ctPath).async('string');
+    for (const ext of addedExtensions) {
+      if (!new RegExp(`Extension="${ext}"`, 'i').test(ctXml)) {
+        ctXml = ctXml.replace('</Types>',
+          `<Default Extension="${ext}" ContentType="${extToMime(ext)}"/></Types>`);
+      }
+    }
+    zip.file(ctPath, ctXml);
+  }
+
+  return await zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
+}
+
+// =====================================================================
+// DOCX TEMPLATE ANALYSIS
+// =====================================================================
+async function analyzeDocxTemplate(bytes) {
+  const zip = await JSZip.loadAsync(bytes);
+  const targets = [];
+  for (const name of Object.keys(zip.files)) {
+    if (/^word\/(document|header\d*|footer\d*)\.xml$/.test(name)) targets.push(name);
+  }
+
+  let allText = '';
+  const rawImages = [];
+
+  for (const name of targets) {
+    let xml = await zip.file(name).async('string');
+    xml = mergeSplitJinjaTags(xml);
+
+    const paraRegex = /<w:p\b[^>]*>[\s\S]*?<\/w:p>|<w:p\b[^>]*\/>/g;
+    const paras = xml.match(paraRegex) || [];
+    for (const para of paras) {
+      let text = '';
+      const tRegex = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g;
+      let tm;
+      while ((tm = tRegex.exec(para)) !== null) text += tm[1];
+      allText += text + '\n';
+    }
+
+    const partFilename = name.split('/').pop();
+    const relsPath = `word/_rels/${partFilename}.rels`;
+    let relsXml = zip.file(relsPath) ? await zip.file(relsPath).async('string') : '';
+    const ridToMedia = {};
+    if (relsXml) {
+      relsXml.replace(/<Relationship\b([^>]*)\/>/g, (_, attrs) => {
+        const idM = attrs.match(/\bId="([^"]+)"/);
+        const targetM = attrs.match(/\bTarget="([^"]+)"/);
+        const typeM = attrs.match(/\bType="([^"]+)"/);
+        if (idM && targetM && typeM && typeM[1].includes('/image')) {
+          ridToMedia[idM[1]] = targetM[1];
+        }
+        return '';
+      });
+    }
+
+    const drawings = findDrawings(xml);
+    for (const d of drawings) {
+      rawImages.push({
+        rId: d.rId,
+        mediaPath: ridToMedia[d.rId] || null,
+        descr: d.descr,
+        name: d.name,
+        cx: d.cx,
+        cy: d.cy,
+        partName: name,
+      });
+    }
+  }
+
+  const parsed = parseTemplateFields(decodeXmlEntities(allText));
+
+  const existingCols = new Set(parsed.mainColumns);
+  for (const path of parsed.loopPathsOrder) {
+    for (const col of parsed.loopSheets[path].columns) existingCols.add(col);
+  }
+  const images = rawImages.map((img, idx) => {
+    const columnName = pickImageColumnName(img.descr, img.name, existingCols, idx);
+    existingCols.add(columnName);
+    return { ...img, columnName };
+  });
+
+  for (const img of images) {
+    if (!parsed.mainColumns.includes(img.columnName)) {
+      parsed.mainColumns.push(img.columnName);
+    }
+  }
+
+  parsed.images = images;
+  return parsed;
+}
+
+function pickImageColumnName(descr, name, existingCols, idx) {
+  const qr = parseQrAlt(descr) || parseQrAlt(name);
+  if (qr && qr.field) return qr.field;
+
+  for (const candidate of [descr, name]) {
+    if (!candidate) continue;
+    const varMatch = candidate.match(/^\s*\{\{-?\s*([\w.]+)\s*(?:\|[^}]*)?\}\}\s*$/);
+    let varName = varMatch ? varMatch[1] : candidate;
+    if (/^(Picture|Image|Picture\s+\d+|Image\s+\d+)$/i.test(varName)) continue;
+    if (/^[a-zA-Z_][\w.]*$/.test(varName)) return varName;
+  }
+  let n = idx + 1;
+  while (existingCols.has(`image_${n}`)) n++;
+  return `image_${n}`;
+}
+
+function parseTemplateFields(text) {
+  const mainColumns = [];
+  const loopSheets = {};
+  const loopPathsOrder = [];
+
+  const loopOpenRe = /\{%-?\s*for\s+(\w+)\s+in\s+([\w.]+)(?:\s*\|[^%]*)?\s*-?%\}/g;
+  const loopOpenGetRe = /\{%-?\s*for\s+(\w+)\s+in\s+\(?get\(\s*__row__\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)\s*(?:or\s+\[\])?\)?(?:\s*\|[^%]*)?\s*-?%\}/g;
+  const loopCloseRe = /\{%-?\s*endfor\s*-?%\}/g;
+
+  const events = [];
+  let m;
+  while ((m = loopOpenRe.exec(text)) !== null) {
+    events.push({ type: 'open', varName: m[1], path: m[2], start: m.index, end: m.index + m[0].length });
+  }
+  while ((m = loopOpenGetRe.exec(text)) !== null) {
+    const p = m[2].replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    events.push({ type: 'open', varName: m[1], path: p, start: m.index, end: m.index + m[0].length });
+  }
+  while ((m = loopCloseRe.exec(text)) !== null) {
+    events.push({ type: 'close', start: m.index, end: m.index + m[0].length });
+  }
+  events.sort((a, b) => a.start - b.start);
+
+  const stack = [];
+  const loops = [];
+  for (const ev of events) {
+    if (ev.type === 'open') {
+      stack.push({ ...ev, contentStart: ev.end, contentEnd: null });
+    } else {
+      const open = stack.pop();
+      if (open) {
+        open.contentEnd = ev.start;
+        loops.push(open);
+      }
+    }
+  }
+
+  for (const loop of loops) {
+    loop.isNestedData = loops.some(other =>
+      other !== loop &&
+      loop.start > other.contentStart &&
+      loop.start < other.contentEnd &&
+      (loop.path === other.varName || loop.path.startsWith(other.varName + '.'))
+    );
+  }
+
+  const varRe = /\{\{-?\s*([\w.]+)(?:\s*\|[^}]*)?\s*-?\}\}/g;
+  const vars = [];
+  while ((m = varRe.exec(text)) !== null) {
+    vars.push({ path: m[1], start: m.index });
+  }
+
+  const getRowRe = /\{\{-?\s*get\(\s*__row__\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)(?:\s*\|[^}]*)?\s*-?\}\}/g;
+  while ((m = getRowRe.exec(text)) !== null) {
+    const fieldName = m[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    vars.push({ path: fieldName, start: m.index, forceMain: true });
+  }
+
+  const getLoopRe = /\{\{-?\s*get\(\s*(\w+)\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)(?:\s*\|[^}]*)?\s*-?\}\}/g;
+  while ((m = getLoopRe.exec(text)) !== null) {
+    if (m[1] === '__row__') continue;
+    const fieldName = m[2].replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    vars.push({ path: `${m[1]}.${fieldName}`, start: m.index });
+  }
+
+  vars.sort((a, b) => a.start - b.start);
+
+  for (const v of vars) {
+    if (v.forceMain) {
+      if (!mainColumns.includes(v.path)) mainColumns.push(v.path);
+      continue;
+    }
+
+    let innermost = null;
+    for (const loop of loops) {
+      if (v.start > loop.contentStart && v.start < loop.contentEnd) {
+        if (!innermost || loop.contentStart > innermost.contentStart) innermost = loop;
+      }
+    }
+
+    if (innermost) {
+      if (v.path === innermost.varName) continue;
+      if (v.path.startsWith(innermost.varName + '.')) {
+        const field = v.path.slice(innermost.varName.length + 1);
+        if (!loopSheets[innermost.path]) {
+          loopSheets[innermost.path] = {
+            varName: innermost.varName,
+            columns: [],
+            isNestedData: innermost.isNestedData,
+          };
+          loopPathsOrder.push(innermost.path);
+        }
+        if (!loopSheets[innermost.path].columns.includes(field)) {
+          loopSheets[innermost.path].columns.push(field);
+        }
+      }
+    } else {
+      if (!mainColumns.includes(v.path)) mainColumns.push(v.path);
+    }
+  }
+
+  for (const path of [...loopPathsOrder]) {
+    if (loopSheets[path].isNestedData) {
+      delete loopSheets[path];
+      const idx = loopPathsOrder.indexOf(path);
+      if (idx >= 0) loopPathsOrder.splice(idx, 1);
+    }
+  }
+
+  return { mainColumns, loopSheets, loopPathsOrder, images: [] };
+}
+
+async function updateDocxAnalysis() {
+  if (!state.docxBytes) {
+    state.docxAnalysis = null;
+    refreshXlsxSampleButton();
+    updateUI(state.running);
+    return;
+  }
+  try {
+    state.docxAnalysis = await analyzeDocxTemplate(state.docxBytes);
+    if (state.docxAnalysis.images && state.docxAnalysis.images.length > 0) {
+      const names = state.docxAnalysis.images.map(i => i.columnName).join(', ');
+      logLine(`Template images detected: ${names}`);
+    }
+  } catch (e) {
+    console.error('Template analysis failed:', e);
+    state.docxAnalysis = null;
+  }
+  refreshXlsxSampleButton();
+  updateUI(state.running);
+}
+
+// =====================================================================
+// XLSX / CSV TEMPLATE GENERATION
+// =====================================================================
+function pickIdColumnName(analysis) {
+  const used = new Set(analysis.mainColumns);
+  for (const path of analysis.loopPathsOrder) {
+    for (const col of analysis.loopSheets[path].columns) used.add(col);
+  }
+  for (const c of ['id', '_id', 'key', '_key', 'row_id', '_row_id']) {
+    if (!used.has(c)) return c;
+  }
+  let i = 1;
+  while (used.has(`id_${i}`)) i++;
+  return `id_${i}`;
+}
+
+function buildXlsxSample(analysis) {
+  const wb = XLSX.utils.book_new();
+  const idCol = pickIdColumnName(analysis);
+  const mainExtra = analysis.mainColumns.filter(c => c !== idCol);
+  const mainCols = [idCol, ...mainExtra];
+
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([mainCols]), 'Main');
+
+  const usedNames = new Set(['Main']);
+  for (const path of analysis.loopPathsOrder) {
+    const columns = analysis.loopSheets[path].columns;
+    const sheetCols = [idCol, ...columns.filter(c => c !== idCol)];
+    let sheetName = sanitizeSheetName(path);
+    if (usedNames.has(sheetName)) {
+      const base = sheetName;
+      let n = 1;
+      while (usedNames.has(sheetName)) {
+        const suffix = `_${n++}`;
+        sheetName = sanitizeSheetName(base.slice(0, 31 - suffix.length) + suffix);
+      }
+    }
+    usedNames.add(sheetName);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([sheetCols]), sheetName);
+  }
+
+  return wb;
+}
+
+async function downloadExcelSample() {
+  try {
+    if (!state.docxBytes) {
+      alert('Load a DOCX template first.');
+      return;
+    }
+    const type = getExcelSampleType();
+    if (!type) {
+      alert('Excel sample is not allowed by URL parameters.');
+      return;
+    }
+    const analysis = await analyzeDocxTemplate(state.docxBytes);
+    if (analysis.mainColumns.length === 0 && analysis.loopPathsOrder.length === 0 && (analysis.images || []).length === 0) {
+      alert('No template fields detected. Does the DOCX use {{ field }} / {% for x in items %} syntax, or have an image placeholder?');
+      return;
+    }
+    const base = sanitizeFilename((state.excelName || 'data').replace(/\.[^.]+$/, '') || 'data');
+    if (type === 'csv') {
+      const idCol = pickIdColumnName(analysis);
+      const mainExtra = analysis.mainColumns.filter(c => c !== idCol);
+      const mainCols = [idCol, ...mainExtra];
+      const ws = XLSX.utils.aoa_to_sheet([mainCols]);
+      const csv = XLSX.utils.sheet_to_csv(ws);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      downloadBlob(blob, `${base}_sample_template.csv`);
+      logLine('Generated CSV sample template (headers only).');
+    } else {
+      const wb = buildXlsxSample(analysis);
+      const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      downloadBlob(blob, `${base}_sample_template.xlsx`);
+      const loopsMsg = analysis.loopPathsOrder.length
+        ? ` and ${analysis.loopPathsOrder.length} repeating section(s): ${analysis.loopPathsOrder.join(', ')}`
+        : '';
+      const imgsMsg = (analysis.images && analysis.images.length)
+        ? ` and ${analysis.images.length} image placeholder(s)`
+        : '';
+      logLine(`Generated XLSX template (headers only) — ${analysis.mainColumns.length} main field(s)${loopsMsg}${imgsMsg}.`);
+    }
+  } catch (e) {
+    alert('Sample template generation failed: ' + (e.message || e));
+    console.error(e);
+  }
+}
+
+// =====================================================================
+// SAMPLE TEMPLATE GENERATION (docx placeholder)
+// =====================================================================
+async function buildMinimalDocx(paragraphs) {
+  const zip = new JSZip();
+
+  const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`;
+
+  const RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+  const DOC_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults><w:rPrDefault><w:rPr>
+    <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>
+    <w:sz w:val="22"/>
+  </w:rPr></w:rPrDefault></w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+  </w:style>
+</w:styles>`;
+
+  const paraXml = paragraphs.map(line => {
+    const escaped = String(line).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<w:p><w:r><w:t xml:space="preserve">${escaped}</w:t></w:r></w:p>`;
+  }).join('');
+
+  const DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${paraXml}
+    <w:sectPr>
+      <w:pgSz w:w="12240" w:h="15840"/>
+      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+  zip.file('[Content_Types].xml', CONTENT_TYPES);
+  zip.file('_rels/.rels', RELS);
+  zip.file('word/_rels/document.xml.rels', DOC_RELS);
+  zip.file('word/document.xml', DOCUMENT);
+  zip.file('word/styles.xml', STYLES);
+
+  return await zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    compression: 'DEFLATE',
+  });
+}
+
+function fieldExpr(base, fieldPath) {
+  if (/^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/.test(fieldPath)) {
+    return base === '__row__' ? fieldPath : `${base}.${fieldPath}`;
+  }
+  return `get(${base}, ${JSON.stringify(fieldPath)})`;
+}
+
+function iterableExpr(path) {
+  if (/^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/.test(path)) return path;
+  return `(get(__row__, ${JSON.stringify(path)}) or [])`;
+}
+
+function generateSampleLines(context) {
+  const lines = [];
+  function walk(obj, prefix) {
+    for (const [key, val] of Object.entries(obj)) {
+      const path = prefix ? `${prefix}.${key}` : key;
+      if (Array.isArray(val)) {
+        if (val.length > 0 && typeof val[0] === 'object' && !Array.isArray(val[0])) {
+          const loopVar = 'item_' + path.replace(/[^a-zA-Z0-9_]/g, '_');
+          lines.push('');
+          lines.push(`${path}`);
+          lines.push(`{% for ${loopVar} in ${iterableExpr(path)} %}`);
+          for (const ik of Object.keys(val[0])) {
+            lines.push(`${ik}: {{ ${fieldExpr(loopVar, ik)} }}`);
+          }
+          lines.push('{% endfor %}');
+        }
+      } else if (val !== null && typeof val === 'object') {
+        walk(val, path);
+      } else {
+        lines.push(`${key}: {{ ${fieldExpr('__row__', path)} }}`);
+      }
+    }
+  }
+  walk(context, '');
+  return lines;
+}
+
+async function generateSampleBlob() {
+  const dataToUse = resolveDataForRun();
+  const grouped = getGroupedDataframes(dataToUse, state.primarySheet, state.commonColumn);
+  if (!grouped || grouped.length === 0) throw new Error('No data rows found');
+  const lines = generateSampleLines(grouped[0]);
+  return await buildMinimalDocx(lines);
+}
+
+async function downloadSample() {
+  try {
+    const blob = await generateSampleBlob();
+    const base = sanitizeFilename(state.primarySheet || 'sample');
+    downloadBlob(blob, `${base}_sample_template.docx`);
+  } catch (e) {
+    alert('Sample generation failed: ' + (e.message || e));
+    console.error(e);
+  }
+}
+
+async function useSampleTemplate() {
+  try {
+    const blob = await generateSampleBlob();
+    state.docxBytes = await blob.arrayBuffer();
+    state.docxIsSample = true;
+    state.docxAnalysis = null;
+    $('docxName').textContent = 'Sample (generated)';
+    $('docxName').classList.add('has-file');
+    refreshGoButton();
+    refreshXlsxSampleButton();
+    updateDocxAnalysis().catch(() => {});
+  } catch (e) {
+    alert('Sample generation failed: ' + (e.message || e));
+    console.error(e);
+  }
+}
+
+// =====================================================================
+// JOINING
+// =====================================================================
+function stripTrailingSectPr(body) {
+  const positions = [];
+  const re = /<w:sectPr(?=[\s>])/g;
+  let m;
+  while ((m = re.exec(body)) !== null) positions.push(m.index);
+  for (let i = positions.length - 1; i >= 0; i--) {
+    const start = positions[i];
+    const closeIdx = body.indexOf('</w:sectPr>', start);
+    if (closeIdx < 0) continue;
+    const end = closeIdx + '</w:sectPr>'.length;
+    if (/^\s*$/.test(body.slice(end))) {
+      return { content: body.slice(0, start), sectPr: body.slice(start, end) };
+    }
+  }
+  return { content: body, sectPr: '' };
+}
+
+function parseRels(xml) {
+  const map = new Map();
+  if (!xml) return map;
+  xml.replace(/<Relationship\b([^>]*)\/>/g, (_, attrs) => {
+    const id = (attrs.match(/\bId="([^"]+)"/) || [])[1];
+    const target = (attrs.match(/\bTarget="([^"]+)"/) || [])[1];
+    const type = (attrs.match(/\bType="([^"]+)"/) || [])[1];
+    const targetMode = (attrs.match(/\bTargetMode="([^"]+)"/) || [])[1];
+    if (id && target) {
+      const entry = { target, type };
+      if (targetMode) entry.targetMode = targetMode;
+      map.set(id, entry);
+    }
+    return '';
+  });
+  return map;
+}
+
+function serializeRels(map) {
+  let out = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n';
+  for (const [id, { target, type, targetMode }] of map) {
+    const tm = targetMode ? ` TargetMode="${targetMode}"` : '';
+    out += `  <Relationship Id="${id}" Type="${type}" Target="${target}"${tm}/>\n`;
+  }
+  return out + '</Relationships>';
+}
+
+async function joinDocxFiles(docxBlobs, separator) {
+  if (docxBlobs.length === 0) throw new Error('No files to join');
+
+  const baseZip = await JSZip.loadAsync(await docxBlobs[0].arrayBuffer());
+  const baseDocXml = await baseZip.file('word/document.xml').async('string');
+  const bodyMatchBase = baseDocXml.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/);
+  if (!bodyMatchBase) throw new Error('Missing w:body in first docx');
+  const { content: firstBody, sectPr: firstSectPr } = stripTrailingSectPr(bodyMatchBase[1]);
+
+  const baseRelsPath = 'word/_rels/document.xml.rels';
+  const baseRelsFile = baseZip.file(baseRelsPath);
+  const baseRelsXml = baseRelsFile ? await baseRelsFile.async('string') : '';
+  const baseRels = parseRels(baseRelsXml);
+  let baseRelsModified = false;
+
+  let maxRid = 0;
+  for (const id of baseRels.keys()) {
+    const m = id.match(/^rId(\d+)$/);
+    if (m) maxRid = Math.max(maxRid, +m[1]);
+  }
+
+  const usedMedia = new Set();
+  for (const path of Object.keys(baseZip.files)) {
+    if (path.startsWith('word/media/')) usedMedia.add(path.slice('word/media/'.length));
+  }
+  let mediaCounter = 1;
+
+  const addedExtensions = new Set();
+
+  const bodies = [firstBody];
+
+  for (let fi = 1; fi < docxBlobs.length; fi++) {
+    const zip = await JSZip.loadAsync(await docxBlobs[fi].arrayBuffer());
+    const xml = await zip.file('word/document.xml').async('string');
+    const bm = xml.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/);
+    if (!bm) throw new Error(`Missing w:body in docx[${fi}]`);
+    const { content } = stripTrailingSectPr(bm[1]);
+
+    const relsPath = 'word/_rels/document.xml.rels';
+    const relsFile = zip.file(relsPath);
+    const relsXml = relsFile ? await relsFile.async('string') : '';
+    const rels = parseRels(relsXml);
+
+    const ridMap = new Map();
+    for (const [oldId, { target, type }] of rels) {
+      if (type && type.includes('/image')) {
+        const srcPath = 'word/' + target.replace(/^\.?\//, '');
+        const file = zip.file(srcPath);
+        if (!file) continue;
+
+        let ext = (target.split('.').pop() || '').toLowerCase();
+        let newName;
+        do {
+          newName = `j${mediaCounter++}.${ext}`;
+        } while (usedMedia.has(newName));
+        usedMedia.add(newName);
+        addedExtensions.add(ext);
+
+        const bytes = await file.async('arraybuffer');
+        baseZip.file('word/media/' + newName, bytes);
+
+        const newId = `rId${++maxRid}`;
+        baseRels.set(newId, {
+          target: 'media/' + newName,
+          type,
+        });
+        baseRelsModified = true;
+        ridMap.set(oldId, newId);
+      }
+    }
+
+    let newBody = content.replace(/\br:embed="([^"]+)"/g, (m, id) => {
+      const mapped = ridMap.get(id);
+      return mapped ? `r:embed="${mapped}"` : m;
+    });
+    newBody = newBody.replace(/\br:id="([^"]+)"/g, (m, id) => {
+      const mapped = ridMap.get(id);
+      return mapped ? `r:id="${mapped}"` : m;
+    });
+
+    bodies.push(newBody);
+  }
+
+  let sep = '';
+  if (separator.type === 'newlines') {
+    sep = '<w:p/>'.repeat(Math.max(0, Math.floor(separator.count)));
+  } else if (separator.type === 'pagebreak') {
+    sep = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  }
+
+  const combinedBody = bodies.join(sep);
+  const newXml = baseDocXml.replace(
+    /<w:body\b[^>]*>[\s\S]*<\/w:body>/,
+    `<w:body>${combinedBody}${firstSectPr}</w:body>`
+  );
+  baseZip.file('word/document.xml', newXml);
+
+  if (baseRelsModified) {
+    baseZip.file(baseRelsPath, serializeRels(baseRels));
+  }
+
+  if (addedExtensions.size > 0) {
+    let ctXml = await baseZip.file('[Content_Types].xml').async('string');
+    for (const ext of addedExtensions) {
+      if (!new RegExp(`Extension="${ext}"`, 'i').test(ctXml)) {
+        ctXml = ctXml.replace('</Types>',
+          `<Default Extension="${ext}" ContentType="${
+            { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg',
+              gif:'image/gif', bmp:'image/bmp', webp:'image/webp' }[ext] || 'application/octet-stream'
+          }"/></Types>`);
+      }
+    }
+    baseZip.file('[Content_Types].xml', ctXml);
+  }
+
+  return await baseZip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
+}
+
+// =====================================================================
+// ZIP
+// =====================================================================
+async function buildZip(docxFiles, joinedBlob, logs) {
+  const zip = new JSZip();
+  const docxDir = zip.folder('docx');
+  for (const { name, blob } of docxFiles) docxDir.file(name, blob);
+  if (joinedBlob) zip.file('joined.docx', joinedBlob);
+  zip.file('results.json', JSON.stringify(logs, null, 4));
+  return await zip.generateAsync({ type: 'blob' });
+}
+
+// =====================================================================
+// DOCX ERROR DEBUG
+// =====================================================================
+async function getDocxDebugInfo(templateBytes, error) {
+  try {
+    const zip = await JSZip.loadAsync(templateBytes);
+    const xml = await zip.file('word/document.xml').async('string');
+    const lines = xml.split('\n');
+    const errMsg = (error && error.message) ? error.message : String(error);
+    let lineNum = 1, colNum = 1;
+    let m = errMsg.match(/line\s+(\d+)\s*,\s*col(?:umn)?\s+(\d+)/i);
+    if (m) {
+      lineNum = parseInt(m[1], 10);
+      colNum = parseInt(m[2], 10);
+    } else {
+      m = errMsg.match(/line\s+(\d+)\s*,\s*column\s+(\d+)/i);
+      if (m) {
+        lineNum = parseInt(m[1], 10);
+        colNum = parseInt(m[2], 10);
+      }
+    }
+    const line = lines[lineNum - 1] || '';
+    const around = line.slice(Math.max(0, colNum - 200), colNum + 200);
+    const exact = JSON.stringify(line[colNum - 1]);
+    const context = JSON.stringify(line.slice(Math.max(0, colNum - 40), colNum + 40));
+    const tags = (xml.match(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g) || [])
+      .map((t, i) => `${i + 1}. ${t}`).join('\n');
+    return `\n--- DOCX Debug Info ---\n` +
+      `Error: ${errMsg}\n` +
+      `Total length: ${xml.length} chars, ${lines.length} lines\n` +
+      `Line ${lineNum}, col ${colNum}\n` +
+      `Around: ${around}\n` +
+      `Exact char at col: ${exact}  (context: ${context})\n` +
+      `All tags:\n${tags}\n`;
+  } catch (e) {
+    return `\n--- DOCX Debug Info (failed: ${e.message || e}) ---\n`;
+  }
+}
+
+// =====================================================================
+// PIPELINE
+// =====================================================================
+async function renderLoop(groupedData, templateBytes) {
+  const logs = { docx: {}, docxDebug: {} };
+  const docxFiles = [];
+  const total = groupedData.length;
+
+  for (let i = 0; i < groupedData.length; i++) {
+    if (state.stopFlag) { logLine('Stopped by user.'); break; }
+    const context = groupedData[i];
+    const idx = i + 1;
+
+    const fallback = String(idx).padStart(6, '0');
+    let filename = state.nameColumn
+      ? String(getNestedValue(context, state.nameColumn, fallback))
+      : 'doc_' + fallback;
+    filename = filename.replace(/\./g, '_');
+    filename = sanitizeFilename(filename);
+
+    updateProgress(idx, total, filename);
+    await new Promise(r => setTimeout(r, 0));
+
+    try {
+      const docxBlob = await renderDocx(templateBytes, context, {
+        cropImages: state.cropImages,
+        analysis: state.docxAnalysis,
+      });
+      docxFiles.push({ name: filename + '.docx', blob: docxBlob });
+      logs.docx[filename] = true;
+    } catch (e) {
+      const msg = (e && e.message) ? e.message : String(e);
+      logs.docx[filename] = msg;
+      logLine(`[ERR] ${filename}: ${msg}`);
+      try {
+        const dbg = await getDocxDebugInfo(templateBytes, e);
+        logs.docxDebug[filename] = dbg;
+        logLine(dbg);
+      } catch (_) { /* ignore */ }
+    }
+  }
+  return { logs, docxFiles };
+}
+
+async function onGo() {
+  if (state.running) return;
+  if (!state.sheets || !state.docxBytes) return;
+
+  state.running = true;
+  state.stopFlag = false;
+  updateUI(true);
+  $('log').textContent = '';
+  updateProgress(0, 0, 'Starting...');
+
+  try {
+    imageFetchCache.clear();
+
+    if (!state.docxAnalysis) {
+      try { await updateDocxAnalysis(); } catch (_) { /* non-fatal */ }
+    }
+
+    const sheetNames = Object.keys(state.sheets);
+    let primary = state.primarySheet;
+    if (sheetNames.length === 1) primary = sheetNames[0];
+    if (!primary) throw new Error('No sheet selected.');
+
+    let templateBytes = state.docxBytes;
+    if (state.docxIsSample) {
+      logLine('Regenerating sample template from current data...');
+      const blob = await generateSampleBlob();
+      templateBytes = await blob.arrayBuffer();
+      state.docxBytes = templateBytes;
+    }
+
+    const dataToUse = resolveDataForRun();
+    let groupedData = getGroupedDataframes(dataToUse, primary, state.commonColumn);
+    if (!groupedData || groupedData.length === 0) {
+      updateProgress(0, 0, 'No data rows found.');
+      return;
+    }
+
+    if (state.sortColumn) groupedData = sortGroupedData(groupedData, state.sortColumn);
+
+    if (sheetNames.length > 1 && (!state.findRepeating || !state.commonColumn)) {
+      logLine(`Using only sheet "${primary}" (no repeating sections).`);
+    }
+
+    logLine(`Processing ${groupedData.length} record(s)...`);
+
+    const { logs, docxFiles } = await renderLoop(groupedData, templateBytes);
+
+    let joinedBlob = null;
+    if ($('joinCheck').checked && docxFiles.length > 0) {
+      updateProgress(0, 0, 'Joining DOCX files...');
+      try {
+        const mode = document.querySelector('input[name="joinMode"]:checked').value;
+        const separator = mode === 'pagebreak'
+          ? { type: 'pagebreak' }
+          : { type: 'newlines', count: parseInt($('joinCount').value, 10) || 0 };
+        joinedBlob = await joinDocxFiles(docxFiles.map(f => f.blob), separator);
+        logs['joined.docx'] = true;
+        logLine(`Joined ${docxFiles.length} files → joined.docx`);
+      } catch (e) {
+        const msg = (e && e.message) ? e.message : String(e);
+        logs['joined.docx'] = msg;
+        logLine(`[JOIN ERR] ${msg}`);
+      }
+    }
+
+    updateProgress(0, 0, 'Zipping...');
+    const zipBlob = await buildZip(docxFiles, joinedBlob, logs);
+    const baseName = sanitizeFilename(primary);
+    const excelBase = (state.excelName || 'output').replace(/\.[^.]+$/, '');
+    downloadBlob(zipBlob, `${baseName} - ${excelBase}.zip`);
+    logLine(`Downloaded: ${baseName} - ${excelBase}.zip`);
+    updateProgress(0, 0, 'Done.');
+  } catch (e) {
+    const msg = (e && e.message) ? e.message : String(e);
+    updateProgress(0, 0, 'Error: ' + msg);
+    logLine('[FATAL] ' + msg);
+    console.error(e);
+  } finally {
+    state.running = false;
+    updateUI(false);
+  }
+}
+
+// =====================================================================
+// UI STATE
+// =====================================================================
+function canGenerateSample() {
+  if (!state.sheets) return false;
+  if (!state.primarySheet) return false;
+  const multiSheet = Object.keys(state.sheets).length > 1;
+  if (!multiSheet) return true;
+  if (!state.findRepeating) return true;
+  return !!state.commonColumn;
+}
+
+function updateUI(running) {
+  $('goButton').classList.toggle('hidden', running);
+  $('cancelButton').classList.toggle('hidden', !running);
+
+  $('excelInput').disabled = running;
+  $('docxInput').disabled = running;
+  $('joinCheck').disabled = running;
+  $('sheetSelect').disabled = running;
+  $('findRepeating').disabled = running;
+  $('cropImages').disabled = running;
+
+  const multiSheet = state.sheets && Object.keys(state.sheets).length > 1;
+
+  $('sheetField').classList.toggle('hidden', !multiSheet);
+
+  // column settings panel visibility with hide c
+  let showColumnPanel = !!state.sheets;
+  if (state.hideFlags.c) {
+    const requiresCommon = state.docxAnalysis &&
+      state.docxAnalysis.loopPathsOrder &&
+      state.docxAnalysis.loopPathsOrder.length > 0;
+    const commonSpecified = state.urlParams &&
+      state.urlParams.common !== undefined &&
+      state.urlParams.common !== '';
+    showColumnPanel = requiresCommon && !commonSpecified;
+  }
+  $('columnPanel').classList.toggle('hidden', !showColumnPanel);
+
+  $('findRepeatingGroup').classList.toggle('hidden', !multiSheet);
+  $('commonGroup').classList.toggle('hidden', !(multiSheet && state.findRepeating));
+
+  $('joinOptions').classList.toggle('hidden', !$('joinCheck').checked);
+  $('joinCount').disabled = running || !$('joinCheck').checked || !$('joinNewlines').checked;
+
+  // hide flags
+  $('joinPanel').classList.toggle('hidden', state.hideFlags.j);
+  if (state.hideFlags.x && state.urlParams && state.urlParams.xlsx) {
+    $('excelPanel').classList.add('hidden');
+  } else {
+    $('excelPanel').classList.remove('hidden');
+  }
+  if (state.hideFlags.d && state.urlParams && state.urlParams.docx) {
+    $('docxPanel').classList.add('hidden');
+  } else {
+    $('docxPanel').classList.remove('hidden');
+  }
+  $('cropRow').classList.toggle('hidden', state.hideFlags.i);
+  $('cropHint').classList.toggle('hidden', state.hideFlags.i);
+
+  refreshGoButton();
+  refreshSampleButtons();
+  refreshXlsxSampleButton();
+}
+
+function refreshGoButton() {
+  const ready = !!(state.sheets && state.docxBytes && state.primarySheet);
+  $('goButton').disabled = !ready || state.running;
+}
+
+function refreshSampleButtons() {
+  const allow = state.samples.allowDocx;
+  $('docxSampleRow').classList.toggle('hidden', !allow);
+  const can = canGenerateSample();
+  $('sampleDownloadBtn').disabled = state.running || !can || !allow;
+  $('sampleUseBtn').disabled = state.running || !can || !allow;
+}
+
+function refreshXlsxSampleButton() {
+  const allow = state.samples.allowExcel;
+  const hasDocx = !!state.docxBytes;
+  const show = allow && hasDocx;
+  const type = getExcelSampleType();
+  $('xlsxSampleRow').classList.toggle('hidden', !show);
+  $('xlsxSampleHint').classList.toggle('hidden', !show);
+  const btn = $('xlsxSampleBtn');
+  if (type === 'csv') btn.textContent = 'Download Sample CSV';
+  else btn.textContent = 'Download XLSX Template';
+  const hint = $('xlsxSampleHint');
+  if (type === 'csv') {
+    hint.textContent = 'Headers matching the loaded DOCX template\'s fields. Fill it in and load it above.';
+  } else {
+    hint.textContent = 'Headers matching the loaded DOCX template\'s fields (including image placeholder URLs). Fill it in and load it above.';
+  }
+  btn.disabled = state.running || !show || !type;
+}
+
+function autoSelectDefaults() {
+  const sheetNames = Object.keys(state.sheets || {});
+  if (!sheetNames.includes('Main')) return;
+
+  if (!state.primarySheet || state.primarySheet === sheetNames[0]) {
+    state.primarySheet = 'Main';
+  }
+
+  if (state.commonColumn) return;
+
+  const mainRows = state.sheets['Main'] || [];
+  const mainCols = mainRows.length > 0 ? Object.keys(mainRows[0]) : [];
+  const otherSheets = sheetNames.filter(n => n !== 'Main');
+  if (otherSheets.length === 0) return;
+
+  const otherCols = new Set();
+  for (const name of otherSheets) {
+    const rows = state.sheets[name] || [];
+    if (rows.length > 0) for (const c of Object.keys(rows[0])) otherCols.add(c);
+  }
+  const common = mainCols.filter(c => otherCols.has(c));
+  if (common.length > 0) {
+    state.commonColumn = common.includes('id') ? 'id' : common[0];
+  }
+}
+
+function refreshSheetUI() {
+  const sheetNames = Object.keys(state.sheets || {});
+  const sheetSelect = $('sheetSelect');
+  sheetSelect.innerHTML = '';
+  for (const name of sheetNames) {
+    const rows = state.sheets[name] || [];
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = `${name}  (${rows.length})`;
+    sheetSelect.appendChild(opt);
+  }
+
+  if (sheetNames.length === 1) {
+    state.primarySheet = sheetNames[0];
+    sheetSelect.value = state.primarySheet;
+  } else if (sheetNames.length > 1) {
+    if (!sheetNames.includes(state.primarySheet)) state.primarySheet = sheetNames[0];
+    sheetSelect.value = state.primarySheet;
+  } else {
+    state.primarySheet = null;
+  }
+
+  autoSelectDefaults();
+  if (state.primarySheet) sheetSelect.value = state.primarySheet;
+
+  refreshNameUI();
+  refreshColUI();
+  refreshSortUI();
+  updateUI(state.running);
+}
+
+function refreshNameUI() {
+  const nameSelect = $('nameSelect');
+  nameSelect.innerHTML = '<option value="">(index-based)</option>';
+  if (!state.primarySheet || !state.sheets || !state.sheets[state.primarySheet]) return;
+  const rows = state.sheets[state.primarySheet];
+  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  for (const col of columns) {
+    const opt = document.createElement('option');
+    opt.value = col;
+    opt.textContent = col;
+    nameSelect.appendChild(opt);
+  }
+  if (state.nameColumn && columns.includes(state.nameColumn)) nameSelect.value = state.nameColumn;
+  else { state.nameColumn = null; nameSelect.value = ''; }
+}
+
+function refreshColUI() {
+  const colSelect = $('colSelect');
+  colSelect.innerHTML = '<option value="">(none)</option>';
+  const sheetNames = Object.keys(state.sheets || {});
+  if (sheetNames.length <= 1 || !state.primarySheet) return;
+
+  const primaryRows = state.sheets[state.primarySheet] || [];
+  const primaryCols = primaryRows.length > 0 ? Object.keys(primaryRows[0]) : [];
+  const otherCols = new Set();
+  for (const [name, rows] of Object.entries(state.sheets)) {
+    if (name === state.primarySheet) continue;
+    if (rows.length > 0) for (const c of Object.keys(rows[0])) otherCols.add(c);
+  }
+  const common = primaryCols.filter(c => otherCols.has(c));
+  for (const col of common) {
+    const opt = document.createElement('option');
+    opt.value = col;
+    opt.textContent = col;
+    colSelect.appendChild(opt);
+  }
+  if (state.commonColumn && common.includes(state.commonColumn)) colSelect.value = state.commonColumn;
+  else { state.commonColumn = null; colSelect.value = ''; }
+}
+
+function refreshSortUI() {
+  const sortSelect = $('sortSelect');
+  sortSelect.innerHTML = '<option value="">(no sort)</option>';
+  if (!state.primarySheet || !state.sheets || !state.sheets[state.primarySheet]) return;
+  const rows = state.sheets[state.primarySheet];
+  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  for (const col of columns) {
+    const opt = document.createElement('option');
+    opt.value = col;
+    opt.textContent = col;
+    sortSelect.appendChild(opt);
+  }
+  if (state.sortColumn && columns.includes(state.sortColumn)) sortSelect.value = state.sortColumn;
+  else { state.sortColumn = null; sortSelect.value = ''; }
+}
+
+// =====================================================================
+// EVENTS
+// =====================================================================
+$('excelInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    state.sheets = await loadExcel(file);
+    state.excelName = file.name;
+    state.primarySheet = null;
+    state.commonColumn = null;
+    state.nameColumn = null;
+    state.sortColumn = null;
+    state.findRepeating = true;
+    $('findRepeating').checked = true;
+    $('excelName').textContent = file.name;
+    $('excelName').classList.add('has-file');
+    refreshSheetUI();
+  } catch (err) {
+    console.error(err);
+    alert('Error loading spreadsheet: ' + err.message);
+    state.sheets = null;
+    $('excelName').textContent = 'No file selected';
+    $('excelName').classList.remove('has-file');
+    updateUI(false);
+  }
+});
+
+$('docxInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    state.docxBytes = await file.arrayBuffer();
+    state.docxIsSample = false;
+    state.docxAnalysis = null;
+    $('docxName').textContent = file.name;
+    $('docxName').classList.add('has-file');
+    refreshGoButton();
+    refreshXlsxSampleButton();
+    updateDocxAnalysis().catch(() => {});
+  } catch (err) {
+    alert('Error loading DOCX: ' + err.message);
+    state.docxBytes = null;
+    state.docxIsSample = false;
+    state.docxAnalysis = null;
+    $('docxName').textContent = 'No file selected';
+    $('docxName').classList.remove('has-file');
+    refreshGoButton();
+    refreshXlsxSampleButton();
+  }
+});
+
+$('sheetSelect').addEventListener('change', (e) => {
+  state.primarySheet = e.target.value;
+  refreshNameUI();
+  refreshColUI();
+  refreshSortUI();
+  updateUI(false);
+});
+
+$('colSelect').addEventListener('change', (e) => {
+  state.commonColumn = e.target.value || null;
+  refreshSampleButtons();
+});
+
+$('nameSelect').addEventListener('change', (e) => {
+  state.nameColumn = e.target.value || null;
+});
+
+$('sortSelect').addEventListener('change', (e) => {
+  state.sortColumn = e.target.value || null;
+});
+
+$('findRepeating').addEventListener('change', (e) => {
+  state.findRepeating = e.target.checked;
+  updateUI(state.running);
+});
+
+$('cropImages').addEventListener('change', (e) => {
+  state.cropImages = e.target.checked;
+});
+
+$('joinCheck').addEventListener('change', () => {
+  $('joinOptions').classList.toggle('hidden', !$('joinCheck').checked);
+  $('joinCount').disabled = !$('joinCheck').checked || !$('joinNewlines').checked;
+});
+
+document.querySelectorAll('input[name="joinMode"]').forEach(r => {
+  r.addEventListener('change', () => {
+    $('joinCount').disabled = !$('joinCheck').checked || !$('joinNewlines').checked;
+  });
+});
+
+$('sampleDownloadBtn').addEventListener('click', downloadSample);
+$('sampleUseBtn').addEventListener('click', useSampleTemplate);
+$('xlsxSampleBtn').addEventListener('click', downloadExcelSample);
+$('goButton').addEventListener('click', onGo);
+$('cancelButton').addEventListener('click', () => {
+  state.stopFlag = true;
+  updateProgress(0, 0, 'Cancelling...');
+});
+
+// =====================================================================
+// BOOT
+// =====================================================================
+updateUI(false);
+initFromUrl();
+</script>
+</body>
+</html>
