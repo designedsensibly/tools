@@ -115,12 +115,12 @@ For example, a spreadsheet like this:
 
 can be used with these placeholders in Word:
 
-``` text
-{{ first_name }}
-{{ last_name }}
-{{ email }}
-{{ membership_level }}
-```
+<pre><code>
+&#123;&#123; first_name &#125;&#125;
+&#123;&#123; last_name &#125;&#125;
+&#123;&#123; email &#125;&#125;
+&#123;&#123; membership_level &#125;&#125;
+</code></pre>
 
 Column names are case-sensitive in normal template expressions. Keep
 headers simple and consistent, and avoid changing a header after
@@ -137,10 +137,10 @@ example:
 
 can be referenced as:
 
-``` text
-{{ member.name }}
-{{ member.email }}
-```
+<pre><code>
+&#123;&#123; member.name &#125;&#125;
+&#123;&#123; member.email &#125;&#125;
+</code></pre>
 
 The program also restructures dotted headers into nested objects when it
 prepares each record. Do not use the same field path for conflicting
@@ -182,12 +182,12 @@ The program chooses an unused name such as `id`, `_id`, `key`, `_key`,
 In Microsoft Word, type a placeholder wherever a spreadsheet value
 should appear. Use double curly braces around the column name:
 
-``` text
-Dear {{ first_name }} {{ last_name }},
+<pre><code>
+Dear &#123;&#123; first_name &#125;&#125; &#123;&#123; last_name &#125;&#125;,
 
-Your email address is {{ email }}.
-Your membership level is {{ membership_level }}.
-```
+Your email address is &#123;&#123; email &#125;&#125;.
+Your membership level is &#123;&#123; membership_level &#125;&#125;.
+</code></pre>
 
 When the program processes a record, it replaces each placeholder with
 the matching value from that record.
@@ -196,16 +196,16 @@ The template engine is Nunjucks, which uses syntax similar to Jinja. In
 addition to simple variables, you can use supported Nunjucks
 expressions, conditionals, loops, and filters. For example:
 
-``` text
-{% if membership_level == "Gold" %}
+<pre><code>
+&#123;% if membership_level == "Gold" %&#125;
 Thank you for being a Gold member.
-{% else %}
+&#123;% else %&#125;
 Thank you for being a member.
-{% endif %}
-```
+&#123;% endif %&#125;
+</code></pre>
 
 Use the field names exactly as they appear in the spreadsheet. For
-nested data, use dotted paths such as `{{ member.name }}`.
+nested data, use dotted paths such as <code>&#123;&#123; member.name &#125;&#125;</code>.
 
 **Tip:** Keep each template tag together in Word. The program includes a
 repair step for many tags that Word has split across text runs in the
@@ -264,14 +264,14 @@ parent's document.
 Use a Nunjucks `for` loop. The loop variable is your choice; the
 collection name should correspond to the related worksheet name:
 
-``` text
-Order: {{ order_id }}
-Customer: {{ customer_name }}
+<pre><code>
+Order: &#123;&#123; order_id &#125;&#125;
+Customer: &#123;&#123; customer_name &#125;&#125;
 
-{% for item in Items %}
-- {{ item.item_name }} (Quantity: {{ item.quantity }})
-{% endfor %}
-```
+&#123;% for item in Items %&#125;
+- &#123;&#123; item.item_name &#125;&#125; (Quantity: &#123;&#123; item.quantity &#125;&#125;)
+&#123;% endfor %&#125;
+</code></pre>
 
 The program detects the loop and uses the fields referenced inside it to
 identify the columns needed for that repeating section. Worksheet names
@@ -336,9 +336,9 @@ fetched from a URL or supplied as a data URL in the spreadsheet.
 3.  Set the image's description (Alt Text) to the exact spreadsheet
     column name, such as:
 
-    ``` text
+    <pre><code>
     photo_url
-    ```
+    </code></pre>
 
 4.  Add a `photo_url` column to the spreadsheet and place an image URL
     in each record.
@@ -397,9 +397,9 @@ code generated from a spreadsheet field or from fixed text.
 3.  Put a QR instruction in the image's description or name using this
     format:
 
-    ``` text
-    fg=RRGGBB bg=RRGGBB {{ qr_url }}
-    ```
+    <pre><code>
+    fg=RRGGBB bg=RRGGBB &#123;&#123; qr_url &#125;&#125;
+    </code></pre>
 
     Replace `RRGGBB` with six hexadecimal digits for the foreground and
     background colors. Replace `qr_url` with the spreadsheet column to
@@ -407,18 +407,18 @@ code generated from a spreadsheet field or from fixed text.
 
 Example:
 
-``` text
-fg=000000 bg=FFFFFF {{ registration_url }}
-```
+<pre><code>
+fg=000000 bg=FFFFFF &#123;&#123; registration_url &#125;&#125;
+</code></pre>
 
 The value in `registration_url` will be encoded in the generated QR
 code.
 
 ### QR instruction format
 
-``` text
-fg=RRGGBB[AA] bg=RRGGBB[AA] [round] {{ field_name }}
-```
+<pre><code>
+fg=RRGGBB[AA] bg=RRGGBB[AA] [round] &#123;&#123; field_name &#125;&#125;
+</code></pre>
 
 -   `fg=` sets the foreground/module color.
 -   `bg=` sets the background color.
@@ -426,16 +426,16 @@ fg=RRGGBB[AA] bg=RRGGBB[AA] [round] {{ field_name }}
     (`RRGGBBAA`). The optional final pair in an eight-digit value is the
     alpha/transparency value.
 -   `round` is optional. Include it to request rounded outer corners.
--   `{{ field_name }}` identifies the spreadsheet value to encode.
+-   <code>&#123;&#123; field_name &#125;&#125;</code> identifies the spreadsheet value to encode.
     Dotted field names are supported.
 -   The QR field can also be written as literal text instead of a
     placeholder, in which case that literal text is encoded.
 
 Example with transparency and rounded corners:
 
-``` text
-fg=172554E6 bg=FFFFFF00 round {{ registration_url }}
-```
+<pre><code>
+fg=172554E6 bg=FFFFFF00 round &#123;&#123; registration_url &#125;&#125;
+</code></pre>
 
 In this example, the foreground is a partially transparent dark blue and
 the background is transparent.
@@ -565,13 +565,13 @@ ZIP.
 
 The program downloads a ZIP archive named approximately:
 
-``` text
+<pre><code>
 PrimarySheetName - SpreadsheetName.zip
-```
+</code></pre>
 
 The archive contains:
 
-``` text
+<pre><code>
 output.zip
 ├── docx/
 │   ├── record-one.docx
@@ -579,7 +579,7 @@ output.zip
 │   └── ...
 ├── joined.docx        (only when combining is enabled and joining succeeds)
 └── results.json
-```
+</code></pre>
 
 ### Individual DOCX files
 
@@ -634,9 +634,9 @@ setting.
 
 Example:
 
-``` text
-https://example.com/data-merge.html?docx=https%3A%2F%2Fexample.com%2Ftemplate.docx&xlsx=https%3A%2F%2Fexample.com%2Fdata.xlsx
-```
+<pre><code>
+https://example.com/data-merge.html?docx=https%3A%2F%2Fexample.com%2Ftemplate.docx&amp;xlsx=https%3A%2F%2Fexample.com%2Fdata.xlsx
+</code></pre>
 
 ### Merge settings
 
@@ -676,9 +676,9 @@ https://example.com/data-merge.html?docx=https%3A%2F%2Fexample.com%2Ftemplate.do
 
 Example:
 
-``` text
-?combine=1&joinmode=pagebreak&repeating=1&sheet=Main&common=order_id&name=customer_name&sort=customer_name&crop=1
-```
+<pre><code>
+?combine=1&amp;joinmode=pagebreak&amp;repeating=1&amp;sheet=Main&amp;common=order_id&amp;name=customer_name&amp;sort=customer_name&amp;crop=1
+</code></pre>
 
 ### Interface customization
 
@@ -693,9 +693,9 @@ Example:
 
 For example:
 
-``` text
-?title=Create%20Letters&xtitle=Recipient%20Data&dtitle=Letter%20Template&gotext=Generate%20Letters
-```
+<pre><code>
+?title=Create%20Letters&amp;xtitle=Recipient%20Data&amp;dtitle=Letter%20Template&amp;gotext=Generate%20Letters
+</code></pre>
 
 ### Hiding interface sections
 
@@ -722,9 +722,9 @@ Use `hide` with one or more of the following letters:
 
 Example:
 
-``` text
+<pre><code>
 ?hide=jxdvi
-```
+</code></pre>
 
 The letters can be combined in one value. The `x` and `d` flags do not
 hide their file panels unless the corresponding file is being loaded
@@ -756,9 +756,9 @@ data needs multiple sheets.
 Add `debug` to the URL to show the detailed progress text and processing
 log:
 
-``` text
+<pre><code>
 ?debug=1
-```
+</code></pre>
 
 Debug mode is useful for diagnosing missing values, inaccessible images,
 template-rendering errors, and join failures. Remove the parameter or
@@ -766,9 +766,9 @@ set `debug=0` to return to the normal interface.
 
 ### Complete preset example
 
-``` text
-https://example.com/data-merge.html?docx=https%3A%2F%2Fexample.com%2Fletter.docx&xlsx=https%3A%2F%2Fexample.com%2Frecipients.xlsx&sheet=Main&name=last_name&combine=1&joinmode=pagebreak&crop=1&hide=xd&title=Letter%20Generator&gotext=Create%20Letters
-```
+<pre><code>
+https://example.com/data-merge.html?docx=https%3A%2F%2Fexample.com%2Fletter.docx&amp;xlsx=https%3A%2F%2Fexample.com%2Frecipients.xlsx&amp;sheet=Main&amp;name=last_name&amp;combine=1&amp;joinmode=pagebreak&amp;crop=1&amp;hide=xd&amp;title=Letter%20Generator&amp;gotext=Create%20Letters
+</code></pre>
 
 This example loads both files, uses the `Main` sheet, names individual
 documents from `last_name`, combines successful documents with page
@@ -830,8 +830,8 @@ customizes the page title and action button.
 
 ### The template fails to render
 
--   Check that every `{% raw %}{% for %}{% endraw %}` has a matching `{% endfor %}` and every
-    `{% if %}` has a matching `{% endif %}`.
+-   Check that every <code>&#123;% for %&#125;</code> has a matching <code>&#123;% endfor %&#125;</code> and every
+    <code>&#123;% if %&#125;</code> has a matching <code>&#123;% endif %&#125;</code>.
 -   Check for misspelled variable names and malformed Nunjucks tags.
 -   Avoid splitting template tags across separate Word paragraphs.
 -   Use a small test spreadsheet and enable debug mode to isolate the
