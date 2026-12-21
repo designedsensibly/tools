@@ -830,7 +830,7 @@ customizes the page title and action button.
 
 ### The template fails to render
 
--   Check that every `{% for %}` has a matching `{% endfor %}` and every
+-   Check that every `{% raw %}{% for %}{% endraw %}` has a matching `{% endfor %}` and every
     `{% if %}` has a matching `{% endif %}`.
 -   Check for misspelled variable names and malformed Nunjucks tags.
 -   Avoid splitting template tags across separate Word paragraphs.
