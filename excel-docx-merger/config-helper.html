@@ -167,14 +167,17 @@ async function discoverReadme() {
   base.hash = '';
   base.pathname = base.pathname.replace(/\/[^/]*\.html?$/i, '/');
   if (!base.pathname.endsWith('/')) base.pathname += '/';
-  const url = new URL('README.md', base);
-  try {
-    const response = await fetch(url.href, { cache: 'no-cache' });
-    if (!response.ok || /text\/html/i.test(response.headers.get('content-type') || '')) return;
-    const link = document.getElementById('readmeLink');
-    link.href = url.href;
-    link.hidden = false;
-  } catch (_) { /* README is optional */ }
+  for (const filename of ['readme.html', 'README.md']) {
+    const url = new URL(filename, base);
+    try {
+      const response = await fetch(url.href, { cache: 'no-cache' });
+      if (!response.ok || (filename === 'README.md' && /text\/html/i.test(response.headers.get('content-type') || ''))) continue;
+      const link = document.getElementById('readmeLink');
+      link.href = url.href;
+      link.hidden = false;
+      return;
+    } catch (_) { /* Try the next optional file. */ }
+  }
 }
 discoverReadme();
 // Defaults mirror main.html's URL initialization and initial controls.

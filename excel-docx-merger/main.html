@@ -1282,13 +1282,16 @@ function getPresetUrl(name) {
 
 async function discoverReadme() {
   const link = $('readmeLink');
-  const url = new URL('README.md', getAppDirectoryUrl());
-  try {
-    const response = await fetch(url.href, { cache: 'no-cache' });
-    if (!response.ok || /text\/html/i.test(response.headers.get('content-type') || '')) return;
-    link.href = url.href;
-    link.classList.remove('hidden');
-  } catch (_) { /* README is optional */ }
+  for (const filename of ['readme.html', 'README.md']) {
+    const url = new URL(filename, getAppDirectoryUrl());
+    try {
+      const response = await fetch(url.href, { cache: 'no-cache' });
+      if (!response.ok || (filename === 'README.md' && /text\/html/i.test(response.headers.get('content-type') || ''))) continue;
+      link.href = url.href;
+      link.classList.remove('hidden');
+      return;
+    } catch (_) { /* Try the next optional file. */ }
+  }
 }
 
 async function getUrlParams() {

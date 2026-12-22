@@ -4,10 +4,15 @@ Open `main.html` in a modern browser to generate one Word document per row of a 
 
 The page loads SheetJS, JSZip, Nunjucks and qrcode-generator from CDNs, so an internet connection is normally required. Remote files and images must be accessible to the browser and permit cross-origin requests (CORS). For local development, you can serve this directory with `python3 -m http.server` and open `http://localhost:8000/main.html`.
 
-On load, the app looks for `README.md` beside the HTML file or in the app
-directory. If it is available, a **?** link appears at the top right and opens
-the README in a new tab. If the file cannot be fetched, the link stays hidden.
-Use `hide=r` to skip the README request and hide the link.
+On load, the app looks for `readme.html` beside the HTML file or in the app
+directory, then tries `README.md` if it is unavailable. A **?** link appears
+at the top right when either file is found and opens it in a new tab. If neither
+is available, the link stays hidden. Use `hide=r` to skip the lookup.
+
+To generate the HTML version, open [convert-readme-to-html.html](./convert-readme-to-html.html),
+select `README.md`, and click **Save readme.html**. Place the downloaded file
+beside the app. The converter runs locally and supports common Markdown
+including headings, lists, tables, links and fenced code blocks.
 
 ## Using the interface
 

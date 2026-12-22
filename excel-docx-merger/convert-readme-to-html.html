@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert README to HTML</title>
+<style>
+:root { color-scheme:light dark; --hue:30; }
+body { max-width:560px; margin:8vh auto; padding:20px; font:16px/1.5 system-ui,sans-serif; color:light-dark(hsl(var(--hue),30%,20%),hsl(var(--hue),30%,85%)); }
+h1 { font-size:1.5rem; }
+main { display:grid; gap:16px; }
+button, input { font:inherit; }
+button { padding:9px 16px; border:1px solid hsl(var(--hue),35%,55%); border-radius:6px; cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+#status { min-height:1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Convert README to HTML</h1>
+  <label for="file">Select a Markdown file</label>
+  <input id="file" type="file" accept=".md,.markdown,text/markdown,text/plain">
+  <button id="save" type="button" disabled>Save readme.html</button>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+const fileInput = document.getElementById('file');
+const save = document.getElementById('save');
+const status = document.getElementById('status');
+let markdown = '';
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+})[c]);
+function safeUrl(url) {
+  const value = url.trim();
+  if (/[\u0000-\u0020\\]/.test(value) || /^\/\//.test(value)) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^(https?:|mailto:)/i.test(value)) return '';
+  return escapeHtml(value);
+}
+function inline(text) {
+  const pattern = /\x60([^\x60]+)\x60|(!?)\[([^\]]*)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*/g;
+  let html = '', end = 0, m;
+  while ((m = pattern.exec(text))) {
+    html += escapeHtml(text.slice(end, m.index));
+    if (m[1] !== undefined) html += '<code>' + escapeHtml(m[1]) + '</code>';
+    else if (m[3] !== undefined) {
+      const url = safeUrl(m[4]);
+      if (!url) html += escapeHtml(m[3]);
+      else if (m[2]) html += '<img src="' + url + '" alt="' + escapeHtml(m[3]) + '">';
+      else html += '<a href="' + url + '">' + inline(m[3]) + '</a>';
+    } else if (m[5] || m[6]) html += '<strong>' + inline(m[5] || m[6]) + '</strong>';
+    else html += '<em>' + inline(m[7]) + '</em>';
+    end = pattern.lastIndex;
+  }
+  return html + escapeHtml(text.slice(end));
+}
+function cells(line) {
+  return line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
+    .split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, '|'));
+}
+function renderMarkdown(source) {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const result = [];
+  const tableRule = line => line && cells(line).every(c => /^:?-{3,}:?$/.test(c));
+  const listItem = line => line.match(/^\s*(?:(\d+)\.|([-*+]))\s+(.+)$/);
+  const heading = line => line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+  const fence = line => line.match(/^\s*(\x60{3,}|~{3,})(.*)$/);
+  const startsBlock = i => !lines[i].trim() || heading(lines[i]) || fence(lines[i]) ||
+    listItem(lines[i]) || /^\s*>/.test(lines[i]) || /^\s*(?:---+|\*\*\*+)\s*$/.test(lines[i]) ||
+    (lines[i].includes('|') && tableRule(lines[i + 1]));
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    let match = fence(line);
+    if (match) {
+      const marker = match[1], code = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith(marker)) code.push(lines[i++]);
+      if (i < lines.length) i++;
+      result.push('<pre><code>' + escapeHtml(code.join('\n')) + '</code></pre>');
+    } else if ((match = heading(line))) {
+      const level = match[1].length;
+      const id = match[2].toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
+      result.push('<h' + level + ' id="' + escapeHtml(id) + '">' + inline(match[2]) + '</h' + level + '>');
+      i++;
+    } else if (line.includes('|') && tableRule(lines[i + 1])) {
+      const headers = cells(line);
+      i += 2;
+      let table = '<table><thead><tr>' + headers.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>';
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        table += '<tr>' + cells(lines[i++]).map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>';
+      }
+      result.push(table + '</tbody></table>');
+    } else if ((match = listItem(line))) {
+      const tag = match[1] ? 'ol' : 'ul';
+      let list = '<' + tag + '>';
+      while (i < lines.length && (match = listItem(lines[i])) && (match[1] ? 'ol' : 'ul') === tag) {
+        list += '<li>' + inline(match[3]) + '</li>'; i++;
+      }
+      result.push(list + '</' + tag + '>');
+    } else if (/^\s*(?:---+|\*\*\*+)\s*$/.test(line)) {
+      result.push('<hr>'); i++;
+    } else if (/^\s*>/.test(line)) {
+      const quote = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ''));
+      result.push('<blockquote>' + renderMarkdown(quote.join('\n')) + '</blockquote>');
+    } else {
+      const paragraph = [line.trim()]; i++;
+      while (i < lines.length && !startsBlock(i)) paragraph.push(lines[i++].trim());
+      result.push('<p>' + inline(paragraph.join(' ')) + '</p>');
+    }
+  }
+  return result.join('\n');
+}
+function makeHtml(source) {
+  const css = ':root{color-scheme:light dark}body{max-width:900px;margin:auto;padding:24px;font:16px/1.6 system-ui,sans-serif}h1,h2,h3{line-height:1.25}pre,code{font-family:ui-monospace,monospace}pre{overflow:auto;padding:14px;background:light-dark(#f2f2f2,#242424);border-radius:6px}code{font-size:.9em}table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid #8888;padding:6px 10px;text-align:left}img{max-width:100%}a{color:light-dark(#96500d,#ffb96d)}blockquote{border-left:3px solid #888;padding-left:14px}';
+  return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>README</title>\n<style>' + css + '</style>\n</head>\n<body>\n' + renderMarkdown(source) + '\n</body>\n</html>\n';
+}
+fileInput.addEventListener('change', async () => {
+  save.disabled = true;
+  const file = fileInput.files[0];
+  if (!file) { markdown = ''; status.textContent = ''; return; }
+  try {
+    markdown = await file.text();
+    save.disabled = false;
+    status.textContent = 'Ready to save ' + file.name + '.';
+  } catch (_) {
+    markdown = '';
+    status.textContent = 'Could not read the selected file.';
+  }
+});
+save.addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([makeHtml(markdown)], {type:'text/html;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url; link.download = 'readme.html';
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  status.textContent = 'Download started.';
+});
+</script>
+</body>
+</html>
