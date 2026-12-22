@@ -4,6 +4,11 @@ Open `main.html` in a modern browser to generate one Word document per row of a 
 
 The page loads SheetJS, JSZip, Nunjucks and qrcode-generator from CDNs, so an internet connection is normally required. Remote files and images must be accessible to the browser and permit cross-origin requests (CORS). For local development, you can serve this directory with `python3 -m http.server` and open `http://localhost:8000/main.html`.
 
+On load, the app looks for `README.md` beside the HTML file or in the app
+directory. If it is available, a **?** link appears at the top right and opens
+the README in a new tab. If the file cannot be fetched, the link stays hidden.
+Use `hide=r` to skip the README request and hide the link.
+
 ## Using the interface
 
 1. Under **DOCX Template**, choose a `.docx` file containing the fields described below.
@@ -204,7 +209,7 @@ File URLs may be absolute or relative to the page. Use publicly reachable URLs o
 | `sample` (or `samples`) | Controls sample buttons. `0` disables all samples. Otherwise, use any combination of `x` for XLSX, `c` for CSV and `d` for DOCX. Each letter independently enables its option. The default is `xcd`. If both parameter names are supplied, `sample` takes precedence. Permitted Excel sample options remain visible and are disabled until a DOCX is analyzed. CSV is also disabled for templates with repeating sections because it cannot contain multiple sheets. |
 | `hide` | Concatenate flags to hide controls, as described below. |
 
-The `hide` flags are `j` for the Join panel, `x` for the Excel panel when `xlsx` or `csv` is supplied, `d` for the DOCX panel when `docx` is supplied, `i` for image crop controls, `c` for Column Settings, and `m` for manual entry and clearing manual data. With `c`, the column panel can still appear when a repeating template needs a common column and none was specified in the URL. Hiding a control does not change its setting. Hidden options are removed from view, and a dropdown is hidden when it has no visible options.
+The `hide` flags are `j` for the Join panel, `x` for the Excel panel when `xlsx` or `csv` is supplied, `d` for the DOCX panel when `docx` is supplied, `i` for image crop controls, `c` for Column Settings, `m` for manual entry and clearing manual data, and `r` to skip README discovery and hide its link. With `c`, the column panel can still appear when a repeating template needs a common column and none was specified in the URL. Hiding a control does not change its setting. Hidden options are removed from view, and a dropdown is hidden when it has no visible options.
 
 ### Arguments file
 

@@ -104,6 +104,9 @@ body {
 }
 
 .app { max-width: var(--max-width); margin: 0 auto; }
+.app-header { position:relative; }
+.app-header h1 { padding:0 42px; }
+.readme-link { position:absolute; top:0; right:0; width:34px; padding:0; text-decoration:none; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 h1 {
@@ -385,6 +388,12 @@ select { cursor: pointer; }
 
 .dropdown-items { position: absolute; top: 100%; left: 0; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--text); border-radius: 9px; box-shadow: 0 6px 20px #0003; }
 .dropdown-items .btn { justify-content: flex-start; }
+.sample-help { position:relative; display:block; }
+.sample-help .btn { width:100%; }
+.sample-help button:disabled { pointer-events:none; }
+.sample-tip { display:none; position:absolute; right:0; bottom:100%; z-index:45; width:220px; max-width:70vw; padding:8px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--panel-2); color:var(--text); font-size:var(--font-xs); white-space:normal; box-shadow:0 4px 14px #0003; }
+.sample-help:hover .sample-tip, .sample-help:focus-within .sample-tip { display:block; }
+.sample-tip[hidden] { display:none; }
 .export-status { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); font-size: var(--font-xs); color: var(--text-muted); }
 .manual-launch { margin-top: var(--s2); }
 .manual-editor { position:fixed; inset:5vh 5vw; z-index:25; display:flex; flex-direction:column; min-width:0; min-height:0; margin:0; padding:clamp(12px,2vw,28px); border:1px solid var(--text); border-radius:var(--radius-lg); background:var(--panel-2); box-shadow:0 12px 48px #0005; overflow:hidden; }
@@ -428,7 +437,10 @@ body:not(.debug) #progressText { display: none; }
   </div>
 </div>
 <div class="app">
-  <h1 id="mainTitle">Data Merge: Excel → DOCX</h1>
+  <header class="app-header">
+    <h1 id="mainTitle">Data Merge: Excel → DOCX</h1>
+    <a class="btn readme-link hidden" id="readmeLink" target="_blank" rel="noopener" aria-label="Open README in a new tab" title="Open README">?</a>
+  </header>
 
   <div class="layout">
 
@@ -631,7 +643,7 @@ const state = {
   urlParams: null,
   docxAnalysis: null,
   cropImages: true,
-  hideFlags: { j: false, x: false, d: false, i: false, c: false, m: false },
+  hideFlags: { j: false, x: false, d: false, i: false, c: false, m: false, r: false },
   samples: { allowXlsx: true, allowCsv: true, allowDocx: true },
 };
 
@@ -1254,15 +1266,29 @@ async function loadArgsFile(url) {
   return parseArgs(parsed.search, parsed.hash);
 }
 
-// Resolve named presets beside the app, including when hosted at a directory URL.
-function getPresetUrl(name) {
+// Resolve resources beside the app, including when hosted at a directory URL.
+function getAppDirectoryUrl() {
   const url = new URL(location.href);
   url.search = '';
   url.hash = '';
   url.pathname = url.pathname.replace(/\/[^/]*\.html?$/i, '/');
   if (!url.pathname.endsWith('/')) url.pathname += '/';
-  url.pathname += 'presets/' + encodeURIComponent(name) + '.txt';
-  return url.href;
+  return url;
+}
+
+function getPresetUrl(name) {
+  return new URL('presets/' + encodeURIComponent(name) + '.txt', getAppDirectoryUrl()).href;
+}
+
+async function discoverReadme() {
+  const link = $('readmeLink');
+  const url = new URL('README.md', getAppDirectoryUrl());
+  try {
+    const response = await fetch(url.href, { cache: 'no-cache' });
+    if (!response.ok || /text\/html/i.test(response.headers.get('content-type') || '')) return;
+    link.href = url.href;
+    link.classList.remove('hidden');
+  } catch (_) { /* README is optional */ }
 }
 
 async function getUrlParams() {
@@ -1295,7 +1321,7 @@ async function getUrlParams() {
 }
 
 function parseHideFlags(s) {
-  const flags = { j: false, x: false, d: false, i: false, c: false, m: false };
+  const flags = { j: false, x: false, d: false, i: false, c: false, m: false, r: false };
   if (!s) return flags;
   for (const ch of String(s).toLowerCase()) {
     if (ch in flags) flags[ch] = true;
@@ -1376,6 +1402,7 @@ async function initFromUrl() {
     applyAppearanceParams(p);
 
     state.hideFlags = parseHideFlags(p.hide);
+    if (!state.hideFlags.r) discoverReadme();
     state.samples = parseSamples(p.sample ?? p.samples);
 
     DEBUG = p.debug !== undefined && p.debug !== '0' && p.debug !== 'false';
@@ -2832,6 +2859,32 @@ function refreshGoButton() {
   $('goButton').disabled = !ready || state.running;
 }
 
+function setSampleHelp(button, message) {
+  let wrap = button.parentElement;
+  if (!wrap.classList.contains('sample-help')) {
+    wrap = document.createElement('span');
+    wrap.className = 'sample-help';
+    button.before(wrap);
+    wrap.append(button);
+    const tip = document.createElement('span');
+    tip.className = 'sample-tip';
+    tip.id = button.id + 'Help';
+    tip.setAttribute('role', 'tooltip');
+    wrap.append(tip);
+  }
+  const tip = wrap.querySelector('.sample-tip');
+  tip.textContent = message || '';
+  tip.hidden = !message;
+  button.removeAttribute('title');
+  if (message) {
+    wrap.tabIndex = 0;
+    wrap.setAttribute('aria-describedby', tip.id);
+  } else {
+    wrap.removeAttribute('tabindex');
+    wrap.removeAttribute('aria-describedby');
+  }
+}
+
 function refreshSampleButtons() {
   const allow = state.samples.allowDocx;
   const menu = $('docxSampleRow');
@@ -2842,6 +2895,12 @@ function refreshSampleButtons() {
   $('sampleUseBtn').classList.toggle('hidden', !allow);
   $('sampleDownloadBtn').disabled = state.running || !can || !allow;
   $('sampleUseBtn').disabled = state.running || !can || !allow;
+  let reason = '';
+  if (state.running) reason = 'Wait for the current merge to finish.';
+  else if (!state.sheets || !state.primarySheet) reason = 'Select an Excel or CSV file before generating a sample DOCX.';
+  else if (!can) reason = 'Select a Common Column to match repeating sections first.';
+  setSampleHelp($('sampleDownloadBtn'), reason);
+  setSampleHelp($('sampleUseBtn'), reason);
 }
 
 function refreshXlsxSampleButton() {
@@ -2861,8 +2920,14 @@ function refreshXlsxSampleButton() {
   menu.classList.toggle('hidden', !(showXlsx || showCsv || showManual || showClear));
   if (menu.classList.contains('hidden')) menu.open = false;
   csv.disabled = state.running || !showCsv || !canUseCsv;
-  btn.title = 'Download headers matching the loaded DOCX template fields.';
   btn.disabled = state.running || !showXlsx || !hasDocx;
+  const reason = state.running ? 'Wait for the current merge to finish.'
+    : !state.docxBytes ? 'Select a DOCX file before creating a sample CSV or XLSX.'
+    : !state.docxAnalysis ? 'Wait for the DOCX template to be analyzed.'
+    : '';
+  setSampleHelp(btn, reason);
+  setSampleHelp(csv, reason || (hasDocx && !canUseCsv
+    ? 'Use an XLSX template for repeating sections; CSV supports only one sheet.' : ''));
 }
 
 function autoSelectDefaults() {
