@@ -1,52 +1,36 @@
 <!DOCTYPE html>
-<!-- Description: Create individual (and combined) DOCX files from an excel spreadsheet, including support for repeating sections and replacing placeholder images with URLs or generated QR codes.
-     URL presets: #docx= or ?docx= (template URL), ?xlsx= (data URL),
-                  ?combine=0|1, ?joinmode=pagebreak|newlines, ?joincount=N,
-                  ?repeating=0|1, ?sheet=, ?common=, ?name=, ?sort=, ?crop=0|1
-                  ?hide=jxdvci  ?samples=0|c|d|x|cd|xd|dc|dx
-                  ?xhelp= ?dhelp= ?xtitle= ?dtitle= ?title= ?gotext= ?debug -->
+<!-- Description: Create individual (and combined) DOCX files from an excel spreadsheet, including support for repeating sections and replacing placeholder images with URLs or generated QR codes. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>Data Merge: Excel → DOCX</title>
 <style>
 :root {
-  /* ------------------------------------------------------------------
-     Hues (0–360). All colours below derive from these.
-     ------------------------------------------------------------------ */
-  --hue-primary: 20;
-  --hue-accent:  --var(hue-primary);   /* focus ring / accent */
-  --hue-danger:  0;     /* red */
-  --hue-success: 120;
+  /* Default Main & Danger Hues */
+  color-scheme: light dark;
+  --main-hue: 30;
+  --hue-danger:  0;
+  --saturation-scale: 1;
+  --danger-saturation-scale: 1;
 
-  /* ------------------------------------------------------------------
-     Semantic colours
-     ------------------------------------------------------------------ */
-  --primary:       hsl(var(--hue-primary), 72%, 50%);
-  --primary-hover: hsl(var(--hue-primary), 72%, 42%);
-  --accent:        hsl(var(--hue-accent),  100%, 65%);
-  --focus-ring:    hsl(var(--hue-accent),  100%, 65%, 0.4);
-  --danger:        hsl(var(--hue-danger),  62%, 50%);
-  --danger-hover:  hsl(var(--hue-danger),  62%, 42%);
-  --success:       hsl(var(--hue-success), 55%, 42%);
+  /* Semantic Colors */
+  --primary:       hsl(var(--main-hue), calc(72% * var(--saturation-scale)), 50%);
+  --accent:        hsl(var(--main-hue),  calc(100% * var(--saturation-scale)), 65%);
+  --focus-ring:    hsl(var(--main-hue),  calc(100% * var(--saturation-scale)), 65%, 0.4);
+  --danger:        hsl(var(--hue-danger),  calc(62% * var(--danger-saturation-scale)), 50%);
 
-  /* ------------------------------------------------------------------
-     Neutrals — all derived from the primary hue so the whole UI
-     shares one colour temperature (light theme).
-     ------------------------------------------------------------------ */
-  --bg:            hsl(var(--hue-primary), 20%, 100%);  /* near-white, faint tint */
-  --panel:         hsl(var(--hue-primary), 16%,  97%);
-  --panel-2:       hsl(var(--hue-primary), 14%,  94%);
-  --border:        hsl(var(--hue-primary), 60%,  25%);
-  --border-2:      hsl(var(--hue-primary), 20%,  55%);
-  --text:          hsl(var(--hue-primary), 10%,  13%);
-  --text-muted:    hsl(var(--hue-primary),  8%,  28%);
-  --text-disabled: hsl(var(--hue-primary),  6%,  42%);
-  --text-inverse:  hsl(var(--hue-primary), 20%, 95%);  /* white */
+  /* Neutrals */
+  --bg:            hsl(var(--main-hue), calc(20% * var(--saturation-scale)), 100%);
+  --panel:         hsl(var(--main-hue), calc(16% * var(--saturation-scale)),  97%);
+  --panel-2:       hsl(var(--main-hue), calc(14% * var(--saturation-scale)),  94%);
+  --border:        hsl(var(--main-hue), calc(50% * var(--saturation-scale)),  80%);
+  --border-2:      hsl(var(--main-hue), calc(40% * var(--saturation-scale)),  90%);
+  --text:          hsl(var(--main-hue), calc(40% * var(--saturation-scale)),  20%);
+  --text-muted:    hsl(var(--main-hue),  calc(8% * var(--saturation-scale)),  28%);
+  --text-disabled: hsl(var(--main-hue),  calc(6% * var(--saturation-scale)),  42%);
+  --text-inverse:  hsl(var(--main-hue), calc(20% * var(--saturation-scale)), 95%);
 
-  /* ------------------------------------------------------------------
-     Sizing / spacing
-     ------------------------------------------------------------------ */
+  /* Sizing / spacing */
   --font:       18px;
   --font-sm:    16px;
   --font-xs:    13.5px;
@@ -61,34 +45,51 @@
 
   --radius:    6px;
   --radius-sm: 4px;
+  --radius-lg: 18px;
   --control-h: 38px;
   --max-width: 1120px;
   --label-w:   110px;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    /* Accent/status colours — lifted in lightness for dark surfaces */
-    --primary:       hsl(var(--hue-primary), 75%, 62%);
-    --primary-hover: hsl(var(--hue-primary), 75%, 70%);
-    --accent:        hsl(var(--hue-accent),  100%, 72%);
-    --focus-ring:    hsl(var(--hue-accent),  100%, 72%, 0.45);
-    --danger:        hsl(var(--hue-danger),  68%, 58%);
-    --danger-hover:  hsl(var(--hue-danger),  68%, 66%);
-    --success:       hsl(var(--hue-success), 50%, 55%);
+  :root:not([data-theme="light"]) {
+    /* Semantic colors */
+    --primary:       hsl(var(--main-hue), calc(75% * var(--saturation-scale)), 75%);
+    --accent:        hsl(var(--main-hue),  calc(100% * var(--saturation-scale)), 72%);
+    --focus-ring:    hsl(var(--main-hue),  calc(100% * var(--saturation-scale)), 72%, 0.45);
+    --danger:        hsl(var(--hue-danger),  calc(68% * var(--danger-saturation-scale)), 75%);
 
-    /* Neutrals — dark surfaces, still tinted by the primary hue */
-    --bg:            hsl(var(--hue-primary), 18%,  4%);
-    --panel:         hsl(var(--hue-primary), 16%, 8%);
-    --panel-2:       hsl(var(--hue-primary), 15%, 12%);
-    --border:        hsl(var(--hue-primary), 30%, 40%);
-    --border-2:      hsl(var(--hue-primary), 13%, 28%);
-    --text:          hsl(var(--hue-primary), 12%, 95%);
-    --text-muted:    hsl(var(--hue-primary), 10%, 72%);
-    --text-disabled: hsl(var(--hue-primary),  8%, 56%);
-    --text-inverse:  hsl(var(--hue-primary), 20%, 0%);
+    /* Neutrals */
+    --bg:            hsl(var(--main-hue), calc(18% * var(--saturation-scale)), 4%);
+    --panel:         hsl(var(--main-hue), calc(16% * var(--saturation-scale)), 8%);
+    --panel-2:       hsl(var(--main-hue), calc(15% * var(--saturation-scale)), 12%);
+    --border:        hsl(var(--main-hue), calc(40% * var(--saturation-scale)), 30%);
+    --border-2:      hsl(var(--main-hue), calc(30% * var(--saturation-scale)), 18%);
+    --text:          hsl(var(--main-hue), calc(40% * var(--saturation-scale)), 85%);
+    --text-muted:    hsl(var(--main-hue), calc(10% * var(--saturation-scale)), 72%);
+    --text-disabled: hsl(var(--main-hue),  calc(8% * var(--saturation-scale)), 56%);
+    --text-inverse:  hsl(var(--main-hue), calc(20% * var(--saturation-scale)), 0%);
   }
 }
+
+:root[data-theme="dark"] {
+    /* Semantic colors */
+    --primary:       hsl(var(--main-hue), calc(75% * var(--saturation-scale)), 75%);
+    --accent:        hsl(var(--main-hue),  calc(100% * var(--saturation-scale)), 72%);
+    --focus-ring:    hsl(var(--main-hue),  calc(100% * var(--saturation-scale)), 72%, 0.45);
+    --danger:        hsl(var(--hue-danger),  calc(68% * var(--danger-saturation-scale)), 75%);
+
+    /* Neutrals */
+    --bg:            hsl(var(--main-hue), calc(18% * var(--saturation-scale)), 4%);
+    --panel:         hsl(var(--main-hue), calc(16% * var(--saturation-scale)), 8%);
+    --panel-2:       hsl(var(--main-hue), calc(15% * var(--saturation-scale)), 12%);
+    --border:        hsl(var(--main-hue), calc(40% * var(--saturation-scale)), 30%);
+    --border-2:      hsl(var(--main-hue), calc(30% * var(--saturation-scale)), 18%);
+    --text:          hsl(var(--main-hue), calc(40% * var(--saturation-scale)), 85%);
+    --text-muted:    hsl(var(--main-hue), calc(10% * var(--saturation-scale)), 72%);
+    --text-disabled: hsl(var(--main-hue),  calc(8% * var(--saturation-scale)), 56%);
+    --text-inverse:  hsl(var(--main-hue), calc(20% * var(--saturation-scale)), 0%);
+  }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -100,11 +101,13 @@ body {
   font-size: var(--font);
   line-height: 1.5;
   min-height: 100vh;
-  color-scheme: light dark;   /* lets native controls (scrollbars, checkboxes) match */
 }
 
 .app { max-width: var(--max-width); margin: 0 auto; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 h1 {
+  text-align: center;
   font-size: var(--font-title);
   font-weight: 600;
   margin: 0 0 var(--s3);
@@ -132,8 +135,8 @@ h1 {
 
 .panel {
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
   padding: var(--s3);
 }
 .panel-title {
@@ -201,25 +204,17 @@ select { cursor: pointer; }
   gap: var(--s1);
   white-space: nowrap;
 }
-.btn:hover:not(:disabled) { background: var(--border); }
+.btn:hover:not(:disabled) { background: var(--text); color: var(--bg); border-color: var(--text); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn-primary {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--text-inverse);
 }
-.btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-}
 .btn-danger {
   background: var(--danger);
   border-color: var(--danger);
   color: var(--text-inverse);
-}
-.btn-danger:hover:not(:disabled) {
-  background: var(--danger-hover);
-  border-color: var(--danger-hover);
 }
 .btn-sm { height: 30px; padding: 0 var(--s2); font-size: var(--font-xs); }
 
@@ -340,11 +335,10 @@ select { cursor: pointer; }
   padding-bottom: 5px;
 }
 
-/* Hint under a full-width checkbox row (no field-label offset) */
 .hint-under-check {
   margin-top: calc(-1 * var(--s1));
   margin-bottom: var(--s2);
-  padding-left: calc(18px + var(--s2)); /* checkbox width + gap */
+  padding-left: calc(18px + var(--s2));
   padding-top: 5px;
   padding-bottom: 15px;
   font-size: var(--font-xs);
@@ -352,10 +346,48 @@ select { cursor: pointer; }
   line-height: 1.4;
 }
 
+.spacer-5px {
+  height: 5px
+}
+
 .log:empty { display: none; }
 
+.menu-dropdown { position: relative; width: max-content; max-width: 100%; margin-top: var(--s2); }
+.menu-dropdown summary { list-style: none; }
+.menu-dropdown summary::-webkit-details-marker { display: none; }
+.source-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.source-heading .menu-dropdown { margin:0; }
+.source-heading .help-wrap { margin-right:auto; }
+#excelPanel, #docxPanel, #columnPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+:is(#excelPanel, #docxPanel, #columnPanel) .field,
+:is(#excelPanel, #docxPanel, #columnPanel) .panel-title,
+:is(#excelPanel, #docxPanel) .hint-inline,
+:is(#excelPanel, #docxPanel) .hint-under-check {
+  margin: 0;
+}
+:is(#excelPanel, #docxPanel) .hint-inline,
+:is(#excelPanel, #docxPanel) .hint-under-check {
+  padding-block: 0;
+}
+.source-check { display: flex; align-items: center; gap: var(--s1); }
+.source-check .help-wrap { margin: 0; }
+.dropdown-items { left:auto !important; right:0; }
+.panel .check-row.help-anchor { display:inline-flex; }
+.col:has(#docxPanel) .help-text { left:auto; right:0; }
+.help-wrap { position:relative; display:inline-flex; vertical-align:middle; margin-left:5px; }
+.help-btn { border:1px solid var(--border); border-radius:50%; width:20px; height:20px; padding:0; background:var(--panel); color:var(--text); cursor:help; }
+.help-text { position:absolute; z-index:40; top:100%; left:0; width:240px; max-width:70vw; background:var(--panel-2); color:var(--text); border:1px solid var(--text); border-radius:var(--radius-sm); padding:8px; font-size:13px; font-weight:normal; text-transform:none; letter-spacing:normal; box-shadow:0 4px 14px #0003; }
+.help-wrap:not(:hover):not(.pinned):not(:has(:focus-visible)) .help-text { display:none; }
+
+.dropdown-items { position: absolute; top: 100%; left: 0; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--text); border-radius: 9px; box-shadow: 0 6px 20px #0003; }
+.dropdown-items .btn { justify-content: flex-start; }
+.export-status { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); font-size: var(--font-xs); color: var(--text-muted); }
 .manual-launch { margin-top: var(--s2); }
-.manual-editor { position:fixed; inset:5vh 5vw; z-index:25; display:flex; flex-direction:column; min-width:0; min-height:0; margin:0; padding:clamp(12px,2vw,28px); border:1px solid var(--border-2); border-radius:var(--radius); background:var(--panel-2); box-shadow:0 12px 48px #0005; overflow:hidden; }
+.manual-editor { position:fixed; inset:5vh 5vw; z-index:25; display:flex; flex-direction:column; min-width:0; min-height:0; margin:0; padding:clamp(12px,2vw,28px); border:1px solid var(--text); border-radius:var(--radius-lg); background:var(--panel-2); box-shadow:0 12px 48px #0005; overflow:hidden; }
 .manual-toolbar { display:flex; gap:var(--s2); flex-wrap:wrap; align-items:center; margin-bottom:var(--s2); }
 .manual-scroll { flex:1 1 auto; min-height:0; overflow:auto; border:1px solid var(--border-2); border-radius:var(--radius-sm); }
 .manual-table { border-collapse:collapse; min-width:100%; width:max-content; }
@@ -373,19 +405,28 @@ select { cursor: pointer; }
 .manual-menu { position:fixed; z-index:20; background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:6px; box-shadow:0 8px 28px #0003; display:flex; flex-direction:column; gap:4px; }
 .manual-menu button { text-align:left; justify-content:flex-start; }
 .manual-dialog { position:fixed; inset:0; z-index:30; background:#0008; display:flex; align-items:center; justify-content:center; padding:20px; }
-.manual-dialog-card { width:min(460px,100%); background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); padding:20px; box-shadow:0 12px 40px #0005; }
+.manual-dialog-card { width:min(460px,100%); background:var(--panel); color:var(--text); border:2px solid var(--border); border-radius:var(--radius-lg); padding:var(--s3); box-shadow:0 12px 40px #0005; }
 .manual-dialog-card input { width:100%; margin:10px 0 16px; }
+.confirm-dialog { z-index:1100; }
+.confirm-dialog-card h2 { margin:0 0 8px; font-size:1.2rem; }
+.confirm-dialog-card p { margin:0 0 20px; line-height:1.5; }
 .hidden { display: none !important; }
-
-/* Go button expands to fill the panel */
 #goButton, #cancelButton { flex: 1; }
-
-/* Hide debug text unless #debug is present */
 body:not(.debug) #log { display: none; }
 body:not(.debug) #progressText { display: none; }
 </style>
 </head>
 <body>
+<div class="manual-dialog confirm-dialog hidden" id="confirmDialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+  <div class="manual-dialog-card confirm-dialog-card">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmMessage"></p>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn" id="confirmCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmAccept"></button>
+    </div>
+  </div>
+</div>
 <div class="app">
   <h1 id="mainTitle">Data Merge: Excel → DOCX</h1>
 
@@ -396,39 +437,39 @@ body:not(.debug) #progressText { display: none; }
 
       <!-- Excel Source -->
       <div class="panel" id="excelPanel">
-        <div class="panel-title" id="excelTitle">Excel Source</div>
+        <div class="source-heading"><div class="panel-title" id="excelTitle">Excel Source</div>
+        <details class="menu-dropdown hidden" id="excelMore">
+          <summary class="btn btn-sm" aria-label="Excel options">▾</summary>
+          <div class="dropdown-items">
+            <button class="btn btn-sm hidden" id="csvSampleBtn" disabled>Download CSV Template</button>
+            <button class="btn btn-sm hidden" id="xlsxSampleBtn" disabled>Download XLSX Template</button>
+            <button class="btn btn-sm btn-primary hidden" id="manualOpenBtn" disabled>Enter Manually</button>
+            <button class="btn btn-sm btn-danger hidden" id="manualClearBtn" disabled>Clear Data</button>
+          </div>
+        </details>
+        </div>
 
         <div class="field">
-          <label class="field-label">File</label>
           <div class="file-input">
-            <label class="btn btn-sm">Choose File
-              <input type="file" id="excelInput" accept=".xlsx,.xls,.xlsm,.csv" hidden>
-            </label>
+            <button type="button" class="btn btn-sm" id="excelChoose">Choose File</button>
+            <input type="file" id="excelInput" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+            <button type="button" class="btn btn-sm" id="excelClear" aria-label="Clear EXCEL selection" disabled>×</button>
             <span class="filename" id="excelName">No file selected</span>
           </div>
         </div>
         <div class="hint-inline hidden" id="xhelpHint"></div>
 
         <div class="field hidden" id="sheetField">
-          <label class="field-label" for="sheetSelect">Sheet</label>
+          <label class="field-label" for="sheetSelect">Main Sheet</label>
           <select id="sheetSelect"></select>
         </div>
 
-        <div class="row hidden" id="xlsxSampleRow" style="margin-top: var(--s2);">
-          <button class="btn btn-sm" id="xlsxSampleBtn">Download XLSX Template</button>
-        </div>
-        <div class="hint-inline hidden" id="xlsxSampleHint">
-          Headers matching the loaded DOCX template's fields (including image placeholder URLs). Fill it in and load it above.
-        </div>
-        <div class="row manual-launch hidden" id="manualLaunchRow">
-          <button class="btn btn-sm btn-primary" id="manualOpenBtn">Enter Manually</button>
-          <button class="btn btn-sm btn-danger hidden" id="manualClearBtn">Clear Data</button>
-          <span class="field-label hidden" id="manualLaunchRowCount">0 rows</span>
-        </div>
+
+        <div class="field-label hidden" id="manualLaunchRowCount"></div>
       </div>
 
       <section class="manual-editor hidden" id="manualEditor" aria-label="Manual data editor">
-        <div class="row" style="justify-content:space-between;margin-bottom:var(--s2)"><strong>Manual Data Entry</strong><button class="btn btn-sm" id="manualCloseBtn">Close Editor</button></div>
+        <div class="row" style="justify-content:space-between;margin-bottom:var(--s2)"><strong>Manual Data Entry</strong><button class="btn btn-sm" id="manualCloseBtn">Save</button></div>
         <p class="hint-inline">Edit cells directly. Select a column heading for bulk-fill and default-value options. Drag a row by its handle to change its position.</p>
         <div class="manual-toolbar"><button class="btn btn-sm btn-primary" id="manualAddRowTop" aria-label="Add row at top">+</button><span class="field-label" id="manualRowCount">0 rows</span></div>
         <div class="manual-scroll">
@@ -445,14 +486,18 @@ body:not(.debug) #progressText { display: none; }
       <div class="panel hidden" id="columnPanel">
         <div class="panel-title">Column Settings</div>
 
+        <div class="field">
+          <label class="field-label" for="nameSelect">Name Column</label>
+          <select id="nameSelect">
+            <option value="">(index-based)</option>
+          </select>
+        </div>
+
         <div class="hidden" id="findRepeatingGroup">
           <label class="check-row">
             <input type="checkbox" id="findRepeating" checked>
             <span>Find Repeating Sections</span>
           </label>
-          <div class="hint-under-check">
-            Match rows across sheets by a common column to fill repeating sections in the template. Uncheck to use only the selected sheet.
-          </div>
         </div>
 
         <div class="hidden" id="commonGroup">
@@ -462,19 +507,6 @@ body:not(.debug) #progressText { display: none; }
               <option value="">(none)</option>
             </select>
           </div>
-          <div class="field-hint">
-            Values from this column in the main sheet will be used to match to entries in other sheets for repeating sections.
-          </div>
-        </div>
-
-        <div class="field">
-          <label class="field-label" for="nameSelect">Name Column</label>
-          <select id="nameSelect">
-            <option value="">(index-based)</option>
-          </select>
-        </div>
-        <div class="field-hint">
-          Values from this column will be used as DOCX file names.
         </div>
       </div>
     </div>
@@ -484,65 +516,50 @@ body:not(.debug) #progressText { display: none; }
 
       <!-- DOCX Template -->
       <div class="panel" id="docxPanel">
-        <div class="panel-title" id="docxTitle">DOCX Template</div>
+        <div class="source-heading"><div class="panel-title" id="docxTitle">DOCX Template</div>
+        <details class="menu-dropdown hidden" id="docxSampleRow">
+          <summary class="btn btn-sm" aria-label="DOCX options">▾</summary>
+          <div class="dropdown-items">
+            <button class="btn btn-sm hidden" id="sampleDownloadBtn" disabled>Download Sample</button>
+            <button class="btn btn-sm hidden" id="sampleUseBtn" disabled>Use Sample Template</button>
+          </div>
+        </details>
+        </div>
 
         <div class="field">
-          <label class="field-label">File</label>
           <div class="file-input">
-            <label class="btn btn-sm">Choose File
-              <input type="file" id="docxInput" accept=".docx" hidden>
-            </label>
+            <button type="button" class="btn btn-sm" id="docxChoose">Choose File</button>
+            <input type="file" id="docxInput" accept=".docx" hidden>
+            <button type="button" class="btn btn-sm" id="docxClear" aria-label="Clear DOCX selection" disabled>×</button>
             <span class="filename" id="docxName">No file selected</span>
           </div>
         </div>
         <div class="hint-inline hidden" id="dhelpHint"></div>
-
-        <!-- <div class="hint-inline">
-          For image placeholders: in Word, set the image's Alt Text to a column name
-          (e.g., <code>photo_url</code>). The URL from that column will replace the
-          placeholder, keeping its size, position and wrapping.
-        </div>
-        <div class="hint-inline">
-          For QR codes: set Alt Text to
-          <code>fg=RRGGBB bg=RRGGBB round {{ qr_url }}</code>.
-          Colours may be 6 or 8 hex digits (the 8-digit form sets alpha).
-          <code>round</code> is optional. The URL in the named column is encoded
-          as a PNG QR code (transparency preserved).
-        </div> -->
-
-        <label class="check-row" id="cropRow" style="margin-top: var(--s2);">
-          <input type="checkbox" id="cropImages" checked>
-          <span>Crop images to preserve aspect ratio</span>
-        </label>
-        <div class="hint-under-check" id="cropHint">
-          When unchecked, images stretch to fill the placeholder's box. When checked,
-          images crop to the box shape without distortion.
-        </div>
-
-        <div class="row" id="docxSampleRow" style="margin-top: var(--s2);">
-          <button class="btn btn-sm" id="sampleDownloadBtn" disabled>Download Sample</button>
-          <button class="btn btn-sm" id="sampleUseBtn" disabled>Use Sample Template</button>
+        <div class="source-check hidden" id="cropControl">
+          <label class="check-row" id="cropRow">
+            <input type="checkbox" id="cropImages" checked>
+            <span>Crop images to preserve aspect ratio</span>
+          </label>
         </div>
       </div>
 
       <!-- Join DOCX -->
       <div class="panel" id="joinPanel">
-        <div class="panel-title">Join DOCX Files</div>
-
+        <div class="source-heading"><div class="panel-title" id="joinDocxTitle">Join DOCX Content</div></div>
         <label class="check-row">
           <input type="checkbox" id="joinCheck" checked>
-          <span>Combine into a single document</span>
+          <span>Include a combined single DOCX</span>
         </label>
 
         <div class="sub-options" id="joinOptions">
           <label class="check-row">
             <input type="radio" name="joinMode" value="pagebreak" id="joinPageBreak" checked>
-            <span>By page break</span>
+            <span>Join with page break</span>
           </label>
 
           <div class="check-row">
             <input type="radio" name="joinMode" value="newlines" id="joinNewlines">
-            <span>By</span>
+            <span>Join with</span>
             <input type="number" id="joinCount" value="2" min="0" max="100">
             <span>newlines</span>
           </div>
@@ -550,7 +567,7 @@ body:not(.debug) #progressText { display: none; }
           <div class="field" style="margin-top: var(--s1);">
             <label class="field-label" for="sortSelect">Sort by</label>
             <select id="sortSelect">
-              <option value="">(no sort)</option>
+              <option value="">Default</option>
             </select>
           </div>
         </div>
@@ -561,10 +578,14 @@ body:not(.debug) #progressText { display: none; }
     <!-- ================= ACTIONS (full width) ================= -->
     <div class="panel full">
       <div class="row">
-        <button class="btn btn-primary" id="goButton" disabled>Go</button>
+        <button class="btn btn-primary" id="goButton" disabled>Download DOCX Files</button>
         <button class="btn btn-danger hidden" id="cancelButton">Cancel</button>
       </div>
-      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="export-status hidden" id="exportStatus" role="status">
+        <span id="exportStatusText"></span>
+        <button class="btn btn-sm" id="clearExportStatus" aria-label="Dismiss saved message">×</button>
+      </div>
+      <div class="progress hidden" id="progressTrack"><div class="progress-bar" id="progressBar"></div></div>
       <div class="progress-text" id="progressText">Not Running</div>
       <div class="log" id="log"></div>
     </div>
@@ -610,8 +631,8 @@ const state = {
   urlParams: null,
   docxAnalysis: null,
   cropImages: true,
-  hideFlags: { j: false, x: false, d: false, i: false, v: false, c: false, m: false },
-  samples: { allowExcel: true, allowDocx: true, excelType: 'xlsx', raw: 'xd' },
+  hideFlags: { j: false, x: false, d: false, i: false, c: false, m: false },
+  samples: { allowXlsx: true, allowCsv: true, allowDocx: true },
 };
 
 // Image bytes fetched during a single run, keyed by URL. Cleared at start of Go.
@@ -1233,21 +1254,48 @@ async function loadArgsFile(url) {
   return parseArgs(parsed.search, parsed.hash);
 }
 
+// Resolve named presets beside the app, including when hosted at a directory URL.
+function getPresetUrl(name) {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  url.pathname = url.pathname.replace(/\/[^/]*\.html?$/i, '/');
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  url.pathname += 'presets/' + encodeURIComponent(name) + '.txt';
+  return url.href;
+}
+
 async function getUrlParams() {
   const argsUrl = getArgsFileUrl();
-  if (!argsUrl) return { params: parseArgs(location.search, location.hash) };
-  try {
-    return { params: await loadArgsFile(argsUrl) };
-  } catch (e) {
-    return {
-      params: {},
-      error: `Error: could not load arguments file ${argsUrl} (${e.message || e})`,
-    };
+  let params = parseArgs(location.search, location.hash);
+  if (argsUrl) {
+    try {
+      params = await loadArgsFile(argsUrl);
+    } catch (e) {
+      return {
+        params: {},
+        error: `Error: could not load arguments file ${argsUrl} (${e.message || e})`,
+      };
+    }
   }
+  if (params.preset) {
+    const presetUrl = getPresetUrl(params.preset);
+    try {
+      const presetParams = await loadArgsFile(presetUrl);
+      // Explicit URL settings take precedence over the preset.
+      params = { ...presetParams, ...params };
+    } catch (e) {
+      return {
+        params,
+        error: `Error: could not load preset ${presetUrl} (${e.message || e})`,
+      };
+    }
+  }
+  return { params };
 }
 
 function parseHideFlags(s) {
-  const flags = { j: false, x: false, d: false, i: false, v: false, c: false, m: false };
+  const flags = { j: false, x: false, d: false, i: false, c: false, m: false };
   if (!s) return flags;
   for (const ch of String(s).toLowerCase()) {
     if (ch in flags) flags[ch] = true;
@@ -1256,32 +1304,12 @@ function parseHideFlags(s) {
 }
 
 function parseSamples(s) {
-  if (s === undefined) {
-    // Default: allow both xlsx excel and docx sample (matches original behaviour)
-    return { allowExcel: true, allowDocx: true, excelType: 'xlsx', raw: 'xd' };
-  }
-  const str = String(s).toLowerCase();
-  if (str === '0') {
-    return { allowExcel: false, allowDocx: false, excelType: 'xlsx', raw: '0' };
-  }
-  const allowExcel = str.includes('c') || str.includes('x');
-  const allowDocx = str.includes('d');
-  let excelType = 'xlsx';
-  if (str.includes('x')) excelType = 'xlsx';
-  else if (str.includes('c')) excelType = 'csv';
-  return { allowExcel, allowDocx, excelType, raw: str };
-}
-
-function getExcelSampleType() {
-  const s = state.samples;
-  if (!s.allowExcel) return null;
-  if (s.excelType === 'xlsx') return 'xlsx';
-  // csv requested; if DOCX requires repeating sections, force xlsx
-  const requiresRepeating = state.docxAnalysis &&
-    state.docxAnalysis.loopPathsOrder &&
-    state.docxAnalysis.loopPathsOrder.length > 0;
-  if (requiresRepeating) return 'xlsx';
-  return 'csv';
+  const str = s === undefined ? 'xcd' : String(s).toLowerCase();
+  return {
+    allowXlsx: str !== '0' && str.includes('x'),
+    allowCsv: str !== '0' && str.includes('c'),
+    allowDocx: str !== '0' && str.includes('d'),
+  };
 }
 
 async function loadXlsxFromUrl(url) {
@@ -1345,9 +1373,10 @@ async function initFromUrl() {
     const { params, error } = await getUrlParams();
     state.urlParams = params;
     const p = state.urlParams;
+    applyAppearanceParams(p);
 
     state.hideFlags = parseHideFlags(p.hide);
-    state.samples = parseSamples(p.samples);
+    state.samples = parseSamples(p.sample ?? p.samples);
 
     DEBUG = p.debug !== undefined && p.debug !== '0' && p.debug !== 'false';
     document.body.classList.toggle('debug', DEBUG);
@@ -1960,7 +1989,10 @@ async function updateDocxAnalysis() {
     return;
   }
   try {
-    state.docxAnalysis = await analyzeDocxTemplate(state.docxBytes);
+    const bytes = state.docxBytes;
+    const analysis = await analyzeDocxTemplate(bytes);
+    if (state.docxBytes !== bytes) return;
+    state.docxAnalysis = analysis;
     const hasRepeating = (state.docxAnalysis.loopPathsOrder || []).length > 0;
     const detected = [...(state.docxAnalysis.mainColumns || [])];
     for (const image of (state.docxAnalysis.images || [])) if (image.columnName && !detected.includes(image.columnName)) detected.push(image.columnName);
@@ -2027,14 +2059,16 @@ function buildXlsxSample(analysis) {
   return wb;
 }
 
-async function downloadExcelSample() {
+async function downloadExcelSample(requestedType) {
   try {
     if (!state.docxBytes) {
       alert('Load a DOCX template first.');
       return;
     }
-    const type = getExcelSampleType();
-    if (!type) {
+    const type = requestedType;
+    if ((type !== 'xlsx' && type !== 'csv') ||
+        (type === 'xlsx' && !state.samples.allowXlsx) ||
+        (type === 'csv' && (!state.samples.allowCsv || (state.docxAnalysis?.loopPathsOrder || []).length))) {
       alert('Excel sample is not allowed by URL parameters.');
       return;
     }
@@ -2200,7 +2234,7 @@ async function useSampleTemplate() {
     state.docxBytes = await blob.arrayBuffer();
     state.docxIsSample = true;
     state.docxAnalysis = null;
-    $('docxName').textContent = 'Sample (generated)';
+    $('docxName').textContent = 'Auto-Generated Template';
     $('docxName').classList.add('has-file');
     refreshGoButton();
     refreshXlsxSampleButton();
@@ -2446,16 +2480,19 @@ function updateManualLaunchControls() {
   const openBtn = $('manualOpenBtn');
   const clearBtn = $('manualClearBtn');
   if (openBtn) openBtn.textContent = hasData ? 'Edit Data' : 'Enter Manually';
-  if (clearBtn) clearBtn.classList.toggle('hidden', !hasData);
+  if (clearBtn) clearBtn.disabled = state.running || !hasData || !manualAvailable() || state.hideFlags.m;
   const rowCount = $('manualLaunchRowCount');
+  updateCropVisibility();
   if (rowCount) {
-    rowCount.textContent = `${state.manualRows.length} row(s)`;
-    rowCount.classList.toggle('hidden', !hasData);
+    const count = state.manualRows.filter(row => state.manualColumns.some(col => String(row[col] ?? '').trim() !== '')).length;
+    rowCount.textContent = `${count} ${count === 1 ? 'entry' : 'entries'} entered manually`;
+    rowCount.classList.toggle('hidden', !hasData || state.hideFlags.m);
   }
+  refreshXlsxSampleButton();
 }
 function renderManualTable() {
   const table=$('manualTable'); if(!table) return; table.replaceChildren();
-  const thead=document.createElement('thead'), hr=document.createElement('tr'), ah=document.createElement('th'); ah.textContent='Row actions'; hr.appendChild(ah);
+  const thead=document.createElement('thead'), hr=document.createElement('tr'), ah=document.createElement('th'); hr.appendChild(ah);
   state.manualColumns.forEach(col=>{ const th=document.createElement('th'), b=document.createElement('button'); b.className='btn btn-sm'; b.type='button'; b.textContent=col+'  ⋮'; b.setAttribute('aria-expanded','false'); b.addEventListener('click',()=>showManualColumnMenu(col,b)); th.appendChild(b); hr.appendChild(th); });
   thead.appendChild(hr); table.appendChild(thead); const tbody=document.createElement('tbody');
   state.manualRows.forEach((row,ri)=>{ const tr=document.createElement('tr'); tr.draggable=true; tr.dataset.rowIndex=String(ri);
@@ -2464,14 +2501,14 @@ function renderManualTable() {
     tr.addEventListener('dragleave',()=>tr.classList.remove('manual-drop-target'));
     tr.addEventListener('drop',e=>{e.preventDefault();tr.classList.remove('manual-drop-target');const from=Number(e.dataTransfer.getData('text/plain')),to=ri;if(Number.isInteger(from)&&from>=0&&from<state.manualRows.length&&from!==to){const [moved]=state.manualRows.splice(from,1);state.manualRows.splice(to,0,moved);renderManualTable();}});
     tr.addEventListener('dragend',()=>{state.manualDragIndex=null;document.querySelectorAll('.manual-dragging,.manual-drop-target').forEach(n=>n.classList.remove('manual-dragging','manual-drop-target'));});
-    const td=document.createElement('td'), wrap=document.createElement('div'); wrap.className='manual-actions'; const handle=document.createElement('span');handle.className='manual-drag-handle';handle.textContent='⠿';handle.title='Drag to reorder row';handle.setAttribute('aria-label','Drag to reorder row');wrap.appendChild(handle);
-    const del=document.createElement('button');del.className='btn btn-sm btn-danger';del.textContent='×';del.title='Delete row';del.setAttribute('aria-label',`Delete row ${ri+1}`);del.addEventListener('click',()=>{state.manualRows.splice(ri,1);renderManualTable();});wrap.appendChild(del);td.appendChild(wrap);tr.appendChild(td);
-    state.manualColumns.forEach(col=>{const cell=document.createElement('td'),input=document.createElement('input');input.type='text';input.value=row[col]??'';input.setAttribute('aria-label',`${col}, row ${ri+1}`);input.addEventListener('input',()=>{state.manualRows[ri][col]=input.value;updateManualLaunchControls();});cell.appendChild(input);tr.appendChild(cell);});tbody.appendChild(tr);
-  }); table.appendChild(tbody); $('manualRowCount').textContent=`${state.manualRows.length} row(s)`; updateManualLaunchControls();
+    const td=document.createElement('td'), wrap=document.createElement('div'); wrap.className='manual-actions'; const handle=document.createElement('span');handle.className='manual-drag-handle';handle.textContent='⠿';handle.title='Drag to reorder entry';handle.setAttribute('aria-label','Drag to reorder entry');wrap.appendChild(handle);
+    const del=document.createElement('button');del.className='btn btn-sm btn-danger';del.textContent='×';del.title='Delete entry';del.setAttribute('aria-label',`Delete entry ${ri+1}`);del.addEventListener('click',()=>{state.manualRows.splice(ri,1);renderManualTable();});wrap.appendChild(del);td.appendChild(wrap);tr.appendChild(td);
+    state.manualColumns.forEach(col=>{const cell=document.createElement('td'),input=document.createElement('input');input.type='text';input.value=row[col]??'';input.setAttribute('aria-label',`${col}, Entry ${ri+1}`);input.addEventListener('input',()=>{state.manualRows[ri][col]=input.value;updateManualLaunchControls();});cell.appendChild(input);tr.appendChild(cell);});tbody.appendChild(tr);
+  }); table.appendChild(tbody); $('manualRowCount').textContent = `${state.manualRows.length} ${state.manualRows.length === 1 ? 'entry' : 'entries'}`; updateManualLaunchControls();
 }
 function addManualRow(position='bottom'){const row={};state.manualColumns.forEach(c=>row[c]=state.manualFixed[c]??'');if(position==='top')state.manualRows.unshift(row);else state.manualRows.push(row);renderManualTable();}
 function showManualColumnMenu(col,anchor){const existing=document.querySelector('.manual-menu');if(existing&&existing.dataset.column===col){existing.remove();anchor.setAttribute('aria-expanded','false');return;}document.querySelectorAll('.manual-menu').forEach(n=>n.remove());document.querySelectorAll('#manualTable th button').forEach(b=>b.setAttribute('aria-expanded','false'));const menu=document.createElement('div');menu.className='manual-menu';menu.dataset.column=col;anchor.setAttribute('aria-expanded','true');
-  [['Fill all cells in this column','all'],['Fill blank cells in this column','blank'],['Set fixed value for new rows','fixed']].forEach(([label,action])=>{const b=document.createElement('button');b.className='btn btn-sm';b.textContent=label;b.addEventListener('click',()=>{menu.remove();anchor.setAttribute('aria-expanded','false');state.manualPendingAction={col,action};$('manualDialogTitle').textContent=action==='all'?`Replace all values in “${col}”`:action==='blank'?`Fill blank cells in “${col}”`:`Default value for new “${col}” cells`;$('manualDialogInput').value=action==='fixed'?(state.manualFixed[col]??''):'';$('manualDialog').classList.remove('hidden');$('manualDialogInput').focus();});menu.appendChild(b);});
+  [['Fill all cells in this column','all'],['Fill blank cells in this column','blank'],['Set fixed value for new entries','fixed']].forEach(([label,action])=>{const b=document.createElement('button');b.className='btn btn-sm';b.textContent=label;b.addEventListener('click',()=>{menu.remove();anchor.setAttribute('aria-expanded','false');state.manualPendingAction={col,action};$('manualDialogTitle').textContent=action==='all'?`Replace all values in “${col}”`:action==='blank'?`Fill blank cells in “${col}”`:`Default value for new “${col}” cells`;$('manualDialogInput').value=action==='fixed'?(state.manualFixed[col]??''):'';$('manualDialog').classList.remove('hidden');$('manualDialogInput').focus();});menu.appendChild(b);});
   document.body.appendChild(menu);
   const r=anchor.getBoundingClientRect();
   const menuWidth=Math.max(260,menu.offsetWidth), menuHeight=menu.offsetHeight;
@@ -2485,16 +2522,57 @@ document.addEventListener('click', e => {
   document.querySelectorAll('#manualTable th button').forEach(b => b.setAttribute('aria-expanded', 'false'));
 });
 function applyManualColumnAction(){if(!state.manualPendingAction)return;const {col,action}=state.manualPendingAction,value=$('manualDialogInput').value;if(action==='all')state.manualRows.forEach(r=>r[col]=value);if(action==='blank')state.manualRows.forEach(r=>{if(String(r[col]??'')==='')r[col]=value;});if(action==='fixed'){if(value==='')delete state.manualFixed[col];else state.manualFixed[col]=value;}state.manualPendingAction=null;$('manualDialog').classList.add('hidden');renderManualTable();}
-function openManualEditor(){if(!manualAvailable())return;state.dataMode='manual';state.commonColumn=null;state.nameColumn=null;state.sortColumn=null;$('manualEditor').classList.remove('hidden');renderManualTable();updateUI(false);}
+function openManualEditor(){if(!manualAvailable() || state.sheets || state.running)return;state.dataMode='manual';state.commonColumn=null;state.nameColumn=null;state.sortColumn=null;$('manualEditor').classList.remove('hidden');renderManualTable();updateUI(false);}
 function closeManualEditor(){$('manualEditor').classList.add('hidden');updateUI(false);}
+let pendingConfirmation = null;
+function showConfirmation({title, message, acceptLabel, onAccept}) {
+  if (pendingConfirmation) return;
+  pendingConfirmation = {onAccept, previousFocus:document.activeElement};
+  $('confirmTitle').textContent = title;
+  $('confirmMessage').textContent = message;
+  $('confirmAccept').textContent = acceptLabel;
+  $('confirmDialog').classList.remove('hidden');
+  $('confirmCancel').focus();
+}
+function closeConfirmation(accepted) {
+  if (!pendingConfirmation) return;
+  const {onAccept, previousFocus} = pendingConfirmation;
+  pendingConfirmation = null;
+  $('confirmDialog').classList.add('hidden');
+  if (previousFocus?.isConnected) previousFocus.focus();
+  if (accepted) onAccept();
+}
+$('confirmCancel').addEventListener('click', () => closeConfirmation(false));
+$('confirmAccept').addEventListener('click', () => closeConfirmation(true));
+$('confirmDialog').addEventListener('click', e => {
+  if (e.target === $('confirmDialog')) closeConfirmation(false);
+});
+document.addEventListener('keydown', e => {
+  if (!pendingConfirmation) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeConfirmation(false);
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    const next = document.activeElement === $('confirmCancel') ? $('confirmAccept') : $('confirmCancel');
+    next.focus();
+  }
+}, true);
 function clearManualData() {
   if (!manualHasData()) return;
-  if (!window.confirm('Clear all manually entered data and fixed column defaults? This cannot be undone.')) return;
-  state.manualRows = [Object.fromEntries(state.manualColumns.map(col => [col, '']))];
-  state.manualFixed = {};
-  state.dataMode = 'file';
-  renderManualTable();
-  updateUI(false);
+  showConfirmation({
+    title:'Clear manual data?',
+    message:'All manually entered data and fixed column defaults will be cleared. This cannot be undone.',
+    acceptLabel:'Clear Data',
+    onAccept:() => {
+      state.manualRows = [Object.fromEntries(state.manualColumns.map(col => [col, '']))];
+      state.manualFixed = {};
+      state.dataMode = 'file';
+      renderManualTable();
+      updateUI(false);
+    }
+  });
 }
 function useManualDataForRun(){return {Main:state.manualRows.map(r=>Object.fromEntries(state.manualColumns.map(c=>[c,r[c]??''])))};}
 
@@ -2613,6 +2691,7 @@ async function onGo() {
     const excelBase = (state.dataMode === 'manual' ? 'manual-data' : state.excelName || 'output').replace(/\.[^.]+$/, '');
     downloadBlob(zipBlob, `${baseName} - ${excelBase}.zip`);
     logLine(`Downloaded: ${baseName} - ${excelBase}.zip`);
+    if (docxFiles.length > 0) showExportStatus(docxFiles.length);
     updateProgress(0, 0, 'Done.');
   } catch (e) {
     const msg = (e && e.message) ? e.message : String(e);
@@ -2637,12 +2716,67 @@ function canGenerateSample() {
   return !!state.commonColumn;
 }
 
+// Check the active data for a populated column named by an image's alt text.
+function updateCropVisibility() {
+  let show = false;
+  if (!state.hideFlags.i && state.docxAnalysis && state.docxAnalysis.images) {
+    const sheets = state.dataMode === 'manual'
+      ? useManualDataForRun()
+      : resolveDataForRun();
+    const populated = new Set();
+    for (const rows of Object.values(sheets || {})) {
+      for (const row of rows || []) {
+        for (const [key, value] of Object.entries(row)) {
+          if (value != null && String(value).trim() !== '') populated.add(key);
+        }
+      }
+    }
+    show = state.docxAnalysis.images.some(image => {
+      const alt = (image.descr || '').trim();
+      if (!alt) return false;
+      const qr = parseQrAlt(alt);
+      const tag = alt.match(/^\{\{-?\s*([\w.]+)\s*(?:\|[^}]*)?\s*\}\}\s*$/);
+      return populated.has(qr && qr.field ? qr.field : tag ? tag[1] : alt);
+    });
+  }
+  $('cropControl').classList.toggle('hidden', !show);
+}
+
+function applyAppearanceParams(params) {
+  const root = document.documentElement;
+  const saturation = String(params.sat ?? params.saturation ?? '70').trim()
+    .match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(d)?$/i);
+  const scale = saturation ? Math.min(100, Math.max(0, Number(saturation[1]))) / 100 : 1;
+  root.style.setProperty('--saturation-scale', String(scale));
+  root.style.setProperty('--danger-saturation-scale', String(saturation?.[2] ? scale : 1));
+  for (const [key, property] of [['hue', '--main-hue'], ['danger', '--hue-danger']]) {
+    if (params[key] !== undefined && String(params[key]).trim() !== '') {
+      const value = Number(params[key]);
+      if (Number.isFinite(value)) root.style.setProperty(property, String(value));
+    }
+  }
+  const theme = String(params.theme || '').toLowerCase();
+  if (theme === 'light' || theme === 'l') root.dataset.theme = 'light';
+  else if (theme === 'dark' || theme === 'd') root.dataset.theme = 'dark';
+  else delete root.dataset.theme;
+}
+
+function showExportStatus(count) {
+  const timestamp = new Date().toLocaleString();
+  $('exportStatusText').textContent = `${timestamp}: ${count} entries successfully saved.`;
+  $('exportStatus').classList.remove('hidden');
+}
+
 function updateUI(running) {
   $('goButton').classList.toggle('hidden', running);
   $('cancelButton').classList.toggle('hidden', !running);
 
   $('excelInput').disabled = running;
-  $('manualOpenBtn').disabled = running;
+  $('manualOpenBtn').disabled = running || !!state.sheets || !manualAvailable() || state.hideFlags.m;
+  $('excelChoose').disabled = running;
+  $('docxChoose').disabled = running;
+  $('excelClear').disabled = running || !state.sheets;
+  $('docxClear').disabled = running || !state.docxBytes;
   $('docxInput').disabled = running;
   $('joinCheck').disabled = running;
   $('sheetSelect').disabled = running;
@@ -2684,13 +2818,13 @@ function updateUI(running) {
   } else {
     $('docxPanel').classList.remove('hidden');
   }
-  $('cropRow').classList.toggle('hidden', state.hideFlags.i);
-  $('cropHint').classList.toggle('hidden', state.hideFlags.i);
 
   refreshGoButton();
   refreshSampleButtons();
   refreshXlsxSampleButton();
-  $('manualLaunchRow').classList.toggle('hidden', !manualAvailable() || state.hideFlags.m);
+  updateManualLaunchControls();
+  updateCropVisibility();
+  $('progressTrack').classList.toggle('hidden', !running);
 }
 
 function refreshGoButton() {
@@ -2700,29 +2834,35 @@ function refreshGoButton() {
 
 function refreshSampleButtons() {
   const allow = state.samples.allowDocx;
-  $('docxSampleRow').classList.toggle('hidden', !allow);
+  const menu = $('docxSampleRow');
+  menu.classList.toggle('hidden', !allow);
+  if (!allow) menu.open = false;
   const can = canGenerateSample();
+  $('sampleDownloadBtn').classList.toggle('hidden', !allow);
+  $('sampleUseBtn').classList.toggle('hidden', !allow);
   $('sampleDownloadBtn').disabled = state.running || !can || !allow;
   $('sampleUseBtn').disabled = state.running || !can || !allow;
 }
 
 function refreshXlsxSampleButton() {
-  const allow = state.samples.allowExcel;
-  const hasDocx = !!state.docxBytes;
-  const show = allow && hasDocx;
-  const type = getExcelSampleType();
-  $('xlsxSampleRow').classList.toggle('hidden', !show);
-  $('xlsxSampleHint').classList.toggle('hidden', !show);
+  const hasDocx = !!state.docxBytes && !!state.docxAnalysis;
+  const showXlsx = state.samples.allowXlsx;
+  const showCsv = state.samples.allowCsv;
+  const canUseCsv = hasDocx && !(state.docxAnalysis?.loopPathsOrder || []).length;
+  const showManual = !state.hideFlags.m && manualAvailable() && !state.sheets;
+  const showClear = !state.hideFlags.m && manualAvailable() && manualHasData();
   const btn = $('xlsxSampleBtn');
-  if (type === 'csv') btn.textContent = 'Download Sample CSV';
-  else btn.textContent = 'Download XLSX Template';
-  const hint = $('xlsxSampleHint');
-  if (type === 'csv') {
-    hint.textContent = 'Headers matching the loaded DOCX template\'s fields. Fill it in and load it above.';
-  } else {
-    hint.textContent = 'Headers matching the loaded DOCX template\'s fields (including image placeholder URLs). Fill it in and load it above.';
-  }
-  btn.disabled = state.running || !show || !type;
+  const csv = $('csvSampleBtn');
+  btn.classList.toggle('hidden', !showXlsx);
+  csv.classList.toggle('hidden', !showCsv);
+  $('manualOpenBtn').classList.toggle('hidden', !showManual);
+  $('manualClearBtn').classList.toggle('hidden', !showClear);
+  const menu = $('excelMore');
+  menu.classList.toggle('hidden', !(showXlsx || showCsv || showManual || showClear));
+  if (menu.classList.contains('hidden')) menu.open = false;
+  csv.disabled = state.running || !showCsv || !canUseCsv;
+  btn.title = 'Download headers matching the loaded DOCX template fields.';
+  btn.disabled = state.running || !showXlsx || !hasDocx;
 }
 
 function autoSelectDefaults() {
@@ -2824,7 +2964,7 @@ function refreshColUI() {
 
 function refreshSortUI() {
   const sortSelect = $('sortSelect');
-  sortSelect.innerHTML = '<option value="">(no sort)</option>';
+  sortSelect.innerHTML = '<option value="">Default</option>';
   if (!state.primarySheet || !state.sheets || !state.sheets[state.primarySheet]) return;
   const rows = state.sheets[state.primarySheet];
   const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
@@ -2841,11 +2981,54 @@ function refreshSortUI() {
 // =====================================================================
 // EVENTS
 // =====================================================================
+function resetManualEntries() {
+  state.manualRows = [Object.fromEntries(state.manualColumns.map(col => [col, '']))];
+  state.manualFixed = {};
+  $('manualEditor').classList.add('hidden');
+  renderManualTable();
+}
+function clearExcelSelection() {
+  $('excelInput').value = '';
+  state.sheets = null;
+  state.excelName = '';
+  state.primarySheet = state.commonColumn = state.nameColumn = state.sortColumn = null;
+  state.dataMode = 'file';
+  $('excelName').textContent = 'No file selected';
+  $('excelName').classList.remove('has-file');
+  refreshSheetUI();
+  updateUI(state.running);
+}
+$('excelChoose').addEventListener('click', () => {
+  if (manualHasData()) {
+    showConfirmation({
+      title:'Select an Excel file?',
+      message:'Selecting an Excel file will clear manually entered data and fixed column defaults.',
+      acceptLabel:'Choose File',
+      onAccept:() => $('excelInput').click()
+    });
+    return;
+  }
+  $('excelInput').click();
+});
+$('docxChoose').addEventListener('click', () => $('docxInput').click());
+$('excelClear').addEventListener('click', clearExcelSelection);
+$('docxClear').addEventListener('click', () => {
+  $('docxInput').value = '';
+  state.docxBytes = null;
+  state.docxAnalysis = null;
+  state.docxIsSample = false;
+  $('docxName').textContent = 'No file selected';
+  $('docxName').classList.remove('has-file');
+  $('manualEditor').classList.add('hidden');
+  updateUI(state.running);
+});
 $('excelInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    state.sheets = await loadExcel(file);
+    const sheets = await loadExcel(file);
+    if (manualHasData() || Object.keys(state.manualFixed).length) resetManualEntries();
+    state.sheets = sheets;
     state.dataMode = 'file';
     state.excelName = file.name;
     state.primarySheet = null;
@@ -2861,6 +3044,7 @@ $('excelInput').addEventListener('change', async (e) => {
     console.error(err);
     alert('Error loading spreadsheet: ' + err.message);
     state.sheets = null;
+    $('excelInput').value = '';
     $('excelName').textContent = 'No file selected';
     $('excelName').classList.remove('has-file');
     updateUI(false);
@@ -2874,12 +3058,14 @@ $('docxInput').addEventListener('change', async (e) => {
     state.docxBytes = await file.arrayBuffer();
     state.docxIsSample = false;
     state.docxAnalysis = null;
+    updateCropVisibility();
     $('docxName').textContent = file.name;
     $('docxName').classList.add('has-file');
     refreshGoButton();
     refreshXlsxSampleButton();
     updateDocxAnalysis().catch(() => {});
   } catch (err) {
+    $('docxInput').value = '';
     alert('Error loading DOCX: ' + err.message);
     state.docxBytes = null;
     state.docxIsSample = false;
@@ -2942,13 +3128,79 @@ $('manualDialogOk').addEventListener('click',applyManualColumnAction);
 $('manualDialogInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyManualColumnAction();if(e.key==='Escape')$('manualDialogCancel').click();});
 $('sampleDownloadBtn').addEventListener('click', downloadSample);
 $('sampleUseBtn').addEventListener('click', useSampleTemplate);
-$('xlsxSampleBtn').addEventListener('click', downloadExcelSample);
+$('xlsxSampleBtn').addEventListener('click', () => downloadExcelSample('xlsx'));
+$('csvSampleBtn').addEventListener('click', () => downloadExcelSample('csv'));
+$('clearExportStatus').addEventListener('click', () => $('exportStatus').classList.add('hidden'));
+document.querySelectorAll('.menu-dropdown').forEach(menu => {
+  menu.querySelectorAll('button').forEach(button => button.addEventListener('click', () => { menu.open = false; }));
+  menu.addEventListener('toggle', () => {
+    if (menu.open) document.querySelectorAll('.menu-dropdown').forEach(other => { if (other !== menu) other.open = false; });
+  });
+});
+document.addEventListener('click', e => {
+  document.querySelectorAll('.menu-dropdown[open]').forEach(menu => { if (!menu.contains(e.target)) menu.open = false; });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.menu-dropdown[open]').forEach(menu => { menu.open = false; menu.querySelector('summary').focus(); });
+});
 $('goButton').addEventListener('click', onGo);
 $('cancelButton').addEventListener('click', () => {
   state.stopFlag = true;
   updateProgress(0, 0, 'Cancelling...');
 });
 
+// Help buttons remain open after a click until the user clicks elsewhere.
+function addHelp(anchor, message) {
+  if (!anchor) return;
+  if (anchor.classList.contains('check-row')) anchor.classList.add('help-anchor');
+  const wrap = document.createElement('span');
+  wrap.className = 'help-wrap';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'help-btn';
+  button.textContent = '?';
+  button.setAttribute('aria-label', 'Help: ' + message);
+  button.setAttribute('aria-expanded', 'false');
+  const tip = document.createElement('span');
+  tip.className = 'help-text';
+  tip.setAttribute('role', 'tooltip');
+  tip.textContent = message;
+  wrap.append(button, tip);
+  anchor.insertAdjacentElement('afterend', wrap);
+  button.addEventListener('click', e => {
+    e.stopPropagation();
+    document.querySelectorAll('.help-wrap.pinned').forEach(other => {
+      if (other !== wrap) {
+        other.classList.remove('pinned');
+        other.querySelector('button').setAttribute('aria-expanded', 'false');
+      }
+    });
+    const pinned = wrap.classList.toggle('pinned');
+    button.setAttribute('aria-expanded', String(pinned));
+  });
+}
+document.addEventListener('click', e => {
+  document.querySelectorAll('.help-wrap.pinned').forEach(wrap => {
+    if (!wrap.contains(e.target)) {
+      wrap.classList.remove('pinned');
+      wrap.querySelector('button').setAttribute('aria-expanded', 'false');
+    }
+  });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.help-wrap.pinned').forEach(wrap => {
+    wrap.classList.remove('pinned');
+    wrap.querySelector('button').setAttribute('aria-expanded', 'false');
+  });
+});
+addHelp($('excelTitle'), 'Choose a spreadsheet or CSV with one row per record. Use the dropdown for templates and manual entry.');
+addHelp($('docxTitle'), 'Choose a Word template containing merge fields. The dropdown provides sample templates.');
+addHelp(document.querySelector('label[for="sheetSelect"]'), 'Select the worksheet containing the main records.');
+addHelp(document.querySelector('label[for="colSelect"]'), 'Values in this column match the main records to rows in other sheets.');
+addHelp(document.querySelector('label[for="nameSelect"]'), 'Use this column for output filenames. Without a selection, files are numbered.');
+addHelp($('cropRow'), 'When checked, images crop to fit the placeholder without distortion. Otherwise they stretch.');
+addHelp($('joinDocxTitle'), 'Also create a single Word document containing all generated documents.');
+// Keep help within the same visibility scope as its control.
 // =====================================================================
 // BOOT
 // =====================================================================
