@@ -4,12 +4,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CSV to XLSX Splitter</title>
+<title>CSV and Excel Converter</title>
 
 <!-- Excel writer with cell styles (borders/fills/fonts). Falls back to a second CDN. -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"
         onerror="this.onerror=null;this.src='https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'"></script>
 
+<script>
+(function () {
+  'use strict';
+  const preference = window.matchMedia('(prefers-color-scheme: dark)');
+  function normalize(value) {
+    const theme = String(value || '').trim().toLowerCase();
+    if (theme === 'light' || theme === 'l') return 'light';
+    if (theme === 'dark' || theme === 'd') return 'dark';
+    return null;
+  }
+  function applyTheme() {
+    const hash = location.hash.slice(1);
+    const hashParams = new URLSearchParams(hash);
+    const hashTheme = normalize(hashParams.get('theme')) || normalize(hash);
+    const queryTheme = normalize(new URLSearchParams(location.search).get('theme'));
+    document.documentElement.dataset.theme =
+      hashTheme || queryTheme || (preference.matches ? 'dark' : 'light');
+  }
+  applyTheme();
+  window.addEventListener('hashchange', applyTheme);
+  window.addEventListener('popstate', applyTheme);
+  preference.addEventListener('change', applyTheme);
+})();
+</script>
 <style>
 /* ============================================================================
    THEME ROOT
@@ -18,51 +42,101 @@
    recolours. Every colour in the app is derived from it with calc().
    ========================================================================== */
 :root {
-  --hue: 240;
-  --hue-accent: var(--hue);
-  --hue-good: 120;
-  --hue-bad: 0;
-  
-  /* Surfaces */
-  --bg:            hsl(var(--hue) 45% 97%);
-  --surface:       hsl(var(--hue) 60% 99.6%);
-  --surface-2:     hsl(var(--hue) 40% 96.5%);
-  --surface-3:     hsl(var(--hue) 35% 92%);
+  --hue: 20;
+  --bg-lightness: 95%;
+  --bg: hsl(var(--hue) 45% var(--bg-lightness));
+  --surface-lightness: 98%;
+  --surface: hsl(var(--hue) 60% var(--surface-lightness));
+  --surface-2-lightness: 96%;
+  --surface-2: hsl(var(--hue) 40% var(--surface-2-lightness));
+  --surface-3-lightness: 92%;
+  --surface-3: hsl(var(--hue) 35% var(--surface-3-lightness));
+  --border-lightness: 50%;
+  --border: hsl(var(--hue) 26% var(--border-lightness));
+  --border-strong-lightness: 30%;
+  --border-strong: hsl(var(--hue) 24% var(--border-strong-lightness));
+  --text-lightness: 10%;
+  --text: hsl(var(--hue) 36% var(--text-lightness));
+  --text-muted-lightness: 42%;
+  --text-muted: hsl(var(--hue) 16% var(--text-muted-lightness));
+  --primary-lightness: 44%;
+  --primary: hsl(var(--hue) 62% var(--primary-lightness));
+  --primary-dark-lightness: 36%;
+  --primary-dark: hsl(var(--hue) 66% var(--primary-dark-lightness));
+  --primary-soft-lightness: 95%;
+  --primary-soft: hsl(var(--hue) 75% var(--primary-soft-lightness));
+  --on-primary-lightness: 99%;
+  --on-primary: hsl(var(--hue) 100% var(--on-primary-lightness));
+  --accent-lightness: 46%;
+  --accent: hsl(var(--hue) 78% var(--accent-lightness));
+  --accent-soft-lightness: 95%;
+  --accent-soft: hsl(var(--hue) 92% var(--accent-soft-lightness));
+  --on-accent-lightness: 99%;
+  --on-accent: hsl(var(--hue) 100% var(--on-accent-lightness));
+  --good-lightness: 30%;
+  --good: hsl(var(--hue) 62% var(--good-lightness));
+  --bad-lightness: 40%;
+  --bad: hsl(var(--hue) 72% var(--bad-lightness));
+  --focus-lightness: 55%;
+  --focus: hsl(var(--hue) 85% var(--focus-lightness) / 0.45);
+  --shadow-color-lightness: 20%;
+  --shadow-color: hsl(var(--hue) 40% var(--shadow-color-lightness) / 0.07);
+  --shadow-strong-lightness: 12%;
+  --shadow-strong: hsl(var(--hue) 50% var(--shadow-strong-lightness) / 0.35);
+  --shadow-soft-lightness: 40%;
+  --shadow-soft: hsl(var(--hue) 60% var(--shadow-soft-lightness) / 0.28);
+  --placeholder-lightness: 62%;
+  --placeholder: hsl(var(--hue) 14% var(--placeholder-lightness));
+  --file-border-lightness: 78%;
+  --file-border: hsl(var(--hue) 45% var(--file-border-lightness));
+  --logo-shadow-lightness: 40%;
+  --logo-shadow: hsl(var(--hue) 60% var(--logo-shadow-lightness) / 0.3);
+  --backdrop-lightness: 12%;
+  --backdrop: hsl(var(--hue) 40% var(--backdrop-lightness) / 0.5);
+  --sheet-header-lightness: 92%;
+  --sheet-header: hsl(var(--hue) 35% var(--sheet-header-lightness));
+  --sheet-text-lightness: 14%;
+  --sheet-text: hsl(var(--hue) 36% var(--sheet-text-lightness));
 
-  /* Lines & text */
-  --border:        hsl(var(--hue) 26% 88%);
-  --border-strong: hsl(var(--hue) 24% 76%);
-  --text:          hsl(var(--hue) 36% 14%);
-  --text-muted:    hsl(var(--hue) 16% 42%);
-
-  /* Primary (base hue) */
-  --primary:       hsl(var(--hue) 62% 44%);
-  --primary-dark:  hsl(var(--hue) 66% 36%);
-  --primary-soft:  hsl(var(--hue) 75% 95%);
-  --on-primary:    hsl(var(--hue) 100% 99%);
-
-  /* Accent (complementary hue) */
-  --accent:        hsl(var(--hue-accent) 78% 46%);
-  --accent-soft:   hsl(var(--hue-accent) 92% 95%);
-  --on-accent:     hsl(var(--hue-accent) 100% 99%);
-
-  /* Semantic */
-  --good:          hsl(var(--hue-good) 62% 30%);
-  --bad:           hsl(var(--hue-bad) 72% 40%);
-  --focus-ring:    hsl(var(--hue-accent) 85% 55% / .45);
-
-  /* Shadows */
-  --shadow-sm: 0 1px 2px hsl(var(--hue) 40% 20% / .06);
-  --shadow:    0 1px 2px hsl(var(--hue) 40% 20% / .05), 0 12px 32px hsl(var(--hue) 40% 20% / .07);
-  --shadow-lg: 0 30px 70px hsl(var(--hue) 50% 12% / .35);
-
-  /* Geometry & type */
   --radius: 14px;
   --radius-sm: 9px;
   --radius-pill: 999px;
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --shadow-sm: 0 1px 2px var(--shadow-color);
+  --shadow: 0 1px 2px var(--shadow-color), 0 12px 32px var(--shadow-color);
+  --shadow-lg: 0 30px 70px var(--shadow-strong);
+}
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: hsl(var(--hue) 45% calc(100% - var(--bg-lightness)));
+    --surface: hsl(var(--hue) 60% calc(100% - var(--surface-lightness)));
+    --surface-2: hsl(var(--hue) 40% calc(100% - var(--surface-2-lightness)));
+    --surface-3: hsl(var(--hue) 35% calc(100% - var(--surface-3-lightness)));
+    --border: hsl(var(--hue) 26% calc(100% - var(--border-lightness)));
+    --border-strong: hsl(var(--hue) 24% calc(100% - var(--border-strong-lightness)));
+    --text: hsl(var(--hue) 36% calc(100% - var(--text-lightness)));
+    --text-muted: hsl(var(--hue) 16% calc(100% - var(--text-muted-lightness)));
+    --primary: hsl(var(--hue) 62% calc(100% - var(--primary-lightness)));
+    --primary-dark: hsl(var(--hue) 66% calc(100% - var(--primary-dark-lightness)));
+    --primary-soft: hsl(var(--hue) 75% calc(100% - var(--primary-soft-lightness)));
+    --on-primary: hsl(var(--hue) 100% calc(100% - var(--on-primary-lightness)));
+    --accent: hsl(var(--hue) 78% calc(100% - var(--accent-lightness)));
+    --accent-soft: hsl(var(--hue) 92% calc(100% - var(--accent-soft-lightness)));
+    --on-accent: hsl(var(--hue) 100% calc(100% - var(--on-accent-lightness)));
+    --good: hsl(var(--hue) 62% calc(100% - var(--good-lightness)));
+    --bad: hsl(var(--hue) 72% calc(100% - var(--bad-lightness)));
+    --focus: hsl(var(--hue) 85% calc(100% - var(--focus-lightness)) / 0.45);
+    --shadow-color: hsl(var(--hue) 40% calc(100% - var(--shadow-color-lightness)) / 0.07);
+    --shadow-strong: hsl(var(--hue) 50% calc(100% - var(--shadow-strong-lightness)) / 0.35);
+    --shadow-soft: hsl(var(--hue) 60% calc(100% - var(--shadow-soft-lightness)) / 0.28);
+    --placeholder: hsl(var(--hue) 14% calc(100% - var(--placeholder-lightness)));
+    --file-border: hsl(var(--hue) 45% calc(100% - var(--file-border-lightness)));
+    --logo-shadow: hsl(var(--hue) 60% calc(100% - var(--logo-shadow-lightness)) / 0.3);
+    --backdrop: hsl(var(--hue) 40% calc(100% - var(--backdrop-lightness)) / 0.5);
+    --sheet-header: hsl(var(--hue) 35% calc(100% - var(--sheet-header-lightness)));
+    --sheet-text: hsl(var(--hue) 36% calc(100% - var(--sheet-text-lightness)));
 }
 
 /* ---------- reset ---------- */
@@ -96,7 +170,7 @@ h1, h2, h3, p, ul, ol { margin: 0; }
   border-radius: 13px;
   font-size: 21px; color: var(--on-primary);
   background: var(--primary);
-  box-shadow: 0 8px 20px hsl(var(--hue) 60% 40% / .3);
+  box-shadow: 0 8px 20px var(--logo-shadow);
 }
 .app-header h1 { font-size: 1.35rem; letter-spacing: -.01em; }
 .sub { margin-top: 3px; font-size: .84rem; color: var(--text-muted); }
@@ -154,17 +228,13 @@ select {
   transition: border-color .15s, box-shadow .15s, background .15s;
 }
 select {
-  appearance: none; -webkit-appearance: none;
-  background-image: var(--chevron);
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  padding-right: 34px;
+  padding-right: 12px;
   cursor: pointer;
 }
 select:disabled,
 input:disabled { opacity: .55; cursor: not-allowed; }
 
-input::placeholder { color: hsl(var(--hue) 14% 62%); }
+input::placeholder { color: var(--placeholder); }
 
 input:focus-visible,
 select:focus-visible,
@@ -172,7 +242,7 @@ button:focus-visible,
 .dropzone:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  box-shadow: 0 0 0 3px var(--focus);
 }
 
 /* ---------- helper text under inputs ---------- */
@@ -203,7 +273,7 @@ button:focus-visible,
 .dropzone.is-drag { transform: scale(1.005); }
 .dropzone.has-file {
   border-style: solid;
-  border-color: hsl(var(--hue) 45% 78%);
+  border-color: var(--file-border);
   background: var(--primary-soft);
 }
 .dropzone .big { font-weight: 650; font-size: .95rem; }
@@ -262,12 +332,12 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
 .btn-primary {
   color: var(--on-primary);
   background: var(--primary);
-  box-shadow: 0 8px 18px hsl(var(--hue) 60% 40% / .28);
+  box-shadow: 0 8px 18px var(--shadow-soft);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-dark);
   transform: translateY(-1px);
-  box-shadow: 0 12px 24px hsl(var(--hue) 60% 40% / .34);
+  box-shadow: 0 12px 24px var(--shadow-soft);
 }
 
 .btn-ghost {
@@ -312,7 +382,7 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
 }
 .modal-backdrop {
   position: absolute; inset: 0;
-  background: hsl(var(--hue) 40% 12% / .5);
+  background: var(--backdrop);
   backdrop-filter: blur(3px);
 }
 .modal-panel {
@@ -379,6 +449,19 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
   font-size: .78rem;
   color: var(--text-muted);
 }
+
+[hidden] { display: none !important; }
+.mode-switch, .merge-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.mode-switch [aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.sheet-list { display: grid; gap: 10px; margin: 14px 0; }
+.sheet-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 220px); gap: 12px; align-items: center; }
+.sheet-row span { overflow-wrap: anywhere; }
+.merge-results { display: grid; gap: 10px; margin-top: 16px; }
+.merge-results a { color: var(--primary); overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .sheet-row { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
 </head>
 
@@ -388,14 +471,18 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
   <div class="brand">
     <div class="logo" aria-hidden="true">⇄</div>
     <div>
-      <h1>CSV to XLSX Splitter</h1>
-      <p class="sub">Split a CSV by a column into a multi-sheet XLSX — right in your browser</p>
+      <h1>CSV and Excel Converter</h1>
+      <p class="sub">Split CSV files into Excel sheets or merge Excel sheets into CSV files</p>
     </div>
   </div>
   <button class="btn btn-ghost" id="readmeBtn" type="button">📖 README</button>
 </header>
 
 <main>
+  <nav class="mode-switch" aria-label="Conversion mode">
+    <button class="btn btn-ghost" id="forwardMode" type="button" aria-pressed="true">CSV → XLSX</button>
+    <button class="btn btn-ghost" id="inverseMode" type="button" aria-pressed="false">XLSX → CSV</button>
+  </nav>
 
   <!-- ── Files ─────────────────────────────────────────────────────────── -->
   <section class="card" aria-labelledby="filesHeading">
@@ -424,7 +511,7 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
   </section>
 
   <!-- ── Split options ─────────────────────────────────────────────────── -->
-  <section class="card" aria-labelledby="optionsHeading">
+  <section class="card" id="splitOptions" aria-labelledby="optionsHeading">
     <h2 id="optionsHeading">Split options</h2>
 
     <div class="grid">
@@ -482,6 +569,17 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
     </div>
   </section>
 
+  <section class="card" id="mergeOptions" hidden aria-labelledby="mergeHeading">
+    <h2 id="mergeHeading">Merge sheets</h2>
+    <p class="helper">Assign each sheet to an output group. Excluded sheets are skipped. Each group produces one CSV, with a source-sheet column.</p>
+    <div id="sheetList" class="sheet-list"></div>
+    <div class="merge-actions">
+      <button class="btn btn-ghost" id="addGroup" type="button">Add output group</button>
+      <button class="btn btn-primary" id="mergeBtn" type="button" disabled>Generate CSV files</button>
+    </div>
+    <div id="mergeResults" class="merge-results" aria-live="polite"></div>
+  </section>
+
   <!-- ── Run ───────────────────────────────────────────────────────────── -->
   <section class="card" aria-labelledby="runHeading">
     <h2 id="runHeading">Run</h2>
@@ -495,10 +593,6 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
   </section>
 
 </main>
-
-<footer class="app-footer">
-  Runs entirely in your browser · your CSV never leaves your machine
-</footer>
 
 <!-- ── Modal (used for both help popups and the README) ─────────────────── -->
 <div class="modal" id="modal" hidden>
@@ -514,67 +608,99 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
 
 <!-- ── README content ───────────────────────────────────────────────────── -->
 <template id="readmeTemplate">
-  <p>Reads a CSV file and writes an Excel workbook with one sheet per unique value in a
-     column you choose — handy for splitting by department, region, category, team and so on.</p>
+  <p>CSV and Excel Converter splits delimited text files into Excel worksheets or merges
+     Excel worksheets into one or more CSV files. Processing takes place in your browser.</p>
 
-  <h3>Features</h3>
-  <ul>
-    <li>Split by any column — each distinct value becomes a sheet.</li>
-    <li>Auto-fitted column widths (minimum 10, maximum 50 characters).</li>
-    <li>Thin borders around every cell, with a bold header row.</li>
-    <li>Optionally pad each sheet with empty rows to a minimum count.</li>
-    <li>Optionally omit the split column from the output.</li>
-    <li>Optionally sort the rows inside each sheet by any column.</li>
-    <li>Optionally order the sheets alphabetically.</li>
-    <li>Live status log, and it all runs locally — nothing is uploaded.</li>
-  </ul>
-
-  <h3>How to use</h3>
+  <h3>CSV → XLSX</h3>
   <ol>
-    <li>Choose (or drag &amp; drop) a CSV file.</li>
-    <li>Pick the column to split by — one sheet per distinct value.</li>
-    <li>Adjust the optional settings if you need them.</li>
-    <li>Press <strong>Process CSV</strong>. Your browser asks where to save the
-        <code>.xlsx</code> file; the suggested name is
+    <li>Select <strong>CSV → XLSX</strong>, then browse for or drag and drop a CSV,
+        TSV or text file. The first nonblank row is the header.</li>
+    <li>Choose <strong>Split by column</strong>. The count below the selector shows
+        how many distinct values and data sheets were found.</li>
+    <li>Optionally sort rows within each sheet, set a minimum number of data rows,
+        omit the split column, or sort the sheet names.</li>
+    <li>Click <strong>Process CSV</strong>. Save the workbook when prompted, or use
+        the browser download. The suggested filename is
         <code>&lt;input name&gt;_output.xlsx</code>.</li>
   </ol>
-
-  <h3>Tips</h3>
   <ul>
-    <li>Excel limits sheet names to 31 characters, so longer values are truncated.
-        The characters <code>\ / ? * [ ] :</code> are replaced with <code>_</code>.</li>
-    <li>Rows with an empty split cell land in a sheet named <code>NaN</code>.</li>
-    <li>Duplicate sheet names (including case-only differences) get a
-        <code>(2)</code>, <code>(3)</code>, … suffix.</li>
-    <li>Sorting is natural and case-insensitive; numeric values sort numerically and
-        empty cells go last.</li>
-    <li>Comma, semicolon, tab and pipe delimiters are detected automatically.</li>
+    <li>Comma, semicolon, tab and pipe delimiters are detected from the first line.
+        Quoted fields, escaped quotes and embedded line breaks are supported.
+        Completely blank lines are skipped.</li>
+    <li>Split values are compared as text. Empty split cells are grouped into a
+        <code>NaN</code> sheet, subject to name deduplication.</li>
+    <li>Row sorting is ascending, natural and case-insensitive. Numeric values sort
+        numerically and empty cells go last. Sorting is skipped with a log warning
+        if the selected sort column is also the omitted split column.</li>
+    <li>Minimum rows excludes the header. Leave it blank for no padding, or enter
+        a whole number of at least 1. Existing rows are never removed.</li>
+    <li>By default, data sheets follow the order in which values first appear.
+        Sorting sheet names uses natural, case-insensitive ordering and places
+        the blank-value group last. The Summary sheet always comes first.</li>
   </ul>
 
-  <h3>Notes</h3>
+  <h3>Workbook format</h3>
   <ul>
-    <li>Very large files can take a moment — the log shows progress.</li>
-    <li>Your original CSV is never modified.</li>
-    <li>If your browser does not support the save-file dialog, the workbook is
-        downloaded with the suggested name instead.</li>
-    <li>An internet connection is needed the first time, to fetch the Excel-writing library.</li>
+    <li>The Summary sheet records the source file, split column, input row count,
+        data sheet count, and each split value, sheet name, source row count and
+        padding row count.</li>
+    <li>Data sheets and the Summary sheet have thin cell borders, bold shaded
+        headers and fitted column widths from 10 to 50 characters.</li>
+    <li>Sheet names are limited to 31 characters. Excel-invalid characters
+        <code>\ / ? * [ ] :</code> are replaced with underscores. Leading and
+        trailing apostrophes are removed. Duplicate names, including case-only
+        differences and conflicts with Summary, receive numbered suffixes.</li>
+    <li>Omitting the only column leaves nothing to write and produces an error.</li>
   </ul>
 
-  <h3>Troubleshooting</h3>
+  <h3>XLSX → CSV</h3>
+  <ol>
+    <li>Select <strong>XLSX → CSV</strong>, then browse for or drop an Excel
+        workbook (.xlsx, .xls, .xlsm or .xlsb).</li>
+    <li>Assign each worksheet to a CSV group, or select <strong>Exclude</strong>
+        to skip it. All sheets initially belong to group 1. Use
+        <strong>Add output group</strong> to create more groups.</li>
+    <li>Click <strong>Generate CSV files</strong>. A download link is provided for
+        each nonempty group. If only one group is used, its download starts
+        automatically. Filenames use
+        <code>&lt;workbook name&gt;_group_&lt;number&gt;.csv</code>.</li>
+  </ol>
   <ul>
-    <li><strong>Nothing happens:</strong> pick a column, and check the log to confirm the
-        CSV actually loaded.</li>
-    <li><strong>"XLSX library failed to load":</strong> check your connection and reload —
-        the Excel writer comes from a CDN.</li>
-    <li><strong>Out of memory:</strong> try a smaller file or close other tabs.</li>
+    <li>The first nonblank row of each sheet is treated as its header. Blank
+        rows are skipped. Displayed cell text is used, which can preserve
+        formatted dates and leading zeros.</li>
+    <li>Columns are matched by header name and occurrence for repeated names.
+        New columns are added in encounter order. Missing values are left blank,
+        and unnamed headers receive names such as <code>Column 1</code>.</li>
+    <li>A source-sheet column is appended as <code>_Sheet</code>, or
+        <code>_Sheet2</code> and so on if the name is already used.</li>
+    <li>Exports are comma-delimited UTF-8 CSV files with a byte-order mark,
+        CRLF line endings and standard quoting for commas, quotes and line breaks.</li>
   </ul>
 
-  <h3>Output format</h3>
+  <h3>Theme and status</h3>
+  <p>The theme follows your browser preference by default. Use
+     <code>?theme=light</code>, <code>?theme=l</code>, <code>?theme=dark</code> or
+     <code>?theme=d</code> in the URL. A valid hash such as <code>#dark</code> or
+     <code>#theme=light</code> takes precedence over the query parameter.
+     The status log reports loading, processing, warnings and errors. Use
+     <strong>Clear log</strong> to clear it. Help buttons explain individual
+     split settings.</p>
+
+  <h3>Notes and troubleshooting</h3>
   <ul>
-    <li>Header row in bold with a light fill.</li>
-    <li>Every cell bordered.</li>
-    <li>Column widths fitted to the content.</li>
-    <li>Rows sorted (if requested) and padded (if requested).</li>
+    <li>Files are processed locally and originals are not modified. The page
+        loads the Excel library from a CDN, with a fallback CDN. An internet
+        connection may be needed to load it.</li>
+    <li>If the Excel library fails to load, check your connection and reload
+        the page. If processing fails, check the log and confirm the input
+        file and required selections.</li>
+    <li>Large files or high padding counts can use substantial memory. Try a
+        smaller file or lower padding count if the browser becomes unresponsive.</li>
+    <li>If the save-file picker is unavailable or writing fails, the browser
+        downloads the workbook instead. Cancelling the picker stops the save.</li>
+    <li>Switching conversion modes clears the loaded file and group assignments.
+        Load a file for the selected mode before continuing.</li>
   </ul>
 </template>
 
@@ -714,11 +840,14 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
      ========================================================================== */
   async function loadFile(file) {
     if (!file || busy) return;
+    if (inverse.mode === 'inverse') return loadWorkbook(file);
+    const loadId = ++inverse.loadId;
 
     log(`Reading “${file.name}”…`);
 
     try {
       const text = await file.text();
+      if (loadId !== inverse.loadId || inverse.mode !== 'forward') return;
       const delimiter = detectDelimiter(text);
       const parsed = parseCSV(text, delimiter);
 
@@ -753,6 +882,7 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
 
       updateSplitMeta();
     } catch (err) {
+      if (loadId !== inverse.loadId || inverse.mode !== 'forward') return;
       console.error(err);
       state.loaded = false;
       dom.fileName.textContent = 'No file selected';
@@ -940,6 +1070,18 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
     /* ---- one sheet per group ---- */
     const wb = XLSX.utils.book_new();
     const usedNames = new Set();
+    const summaryName = uniqueSheetName('Summary', usedNames);
+    const summaryRows = [
+      ['Workbook summary', 'Value', '', ''],
+      ['Source file', state.fileName, '', ''],
+      ['Split column', state.header[splitIdx] || '(unnamed)', '', ''],
+      ['Input data rows', state.rows.length, '', ''],
+      ['Data sheets', list.length, '', ''],
+      ['', '', '', ''],
+      ['Split value', 'Sheet name', 'Source rows', 'Padding rows']
+    ];
+    const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
+    XLSX.utils.book_append_sheet(wb, summarySheet, summaryName);
 
     list.forEach((group) => {
       const isMissing = group.value === '';
@@ -968,6 +1110,7 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
       }
 
       const sheetName = uniqueSheetName(display, usedNames);
+      summaryRows.push([isMissing ? '(blank)' : display, sheetName, count, rows.length - count]);
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       styleWorksheet(ws, aoa);
       XLSX.utils.book_append_sheet(wb, ws, sheetName);
@@ -976,6 +1119,16 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
           `(${rows.length} rows written)`, 'dim');
     });
 
+    const finalSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+    styleWorksheet(finalSummary, summaryRows);
+    for (let c = 0; c < 4; c++) {
+      const cell = finalSummary[XLSX.utils.encode_cell({r: 6, c})];
+      if (cell) cell.s = Object.assign({}, cell.s, {
+        font: {bold: true, color: {rgb: 'FF1B2434'}},
+        fill: {patternType: 'solid', fgColor: {rgb: 'FFEDF2F9'}}
+      });
+    }
+    wb[summaryName] = finalSummary;
     return wb;
   }
 
@@ -1008,6 +1161,8 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
       dom.sortColumn.disabled = !state.loaded;
     }
 
+    byId('forwardMode').disabled = value;
+    byId('inverseMode').disabled = value;
     dom.runBtn.textContent = value ? '⏳ Processing…' : '▶ Process CSV';
     document.body.classList.toggle('is-busy', value);
   }
@@ -1204,6 +1359,200 @@ body.is-busy .dropzone { opacity: .55; pointer-events: none; }
     document.body.style.overflow = '';
     if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
   }
+
+  /* Workbook-to-CSV conversion */
+  const byId = (id) => document.getElementById(id);
+  const inverse = {
+    mode: 'forward', sheets: [], groupCount: 1, urls: [], loadId: 0
+  };
+
+  function clearMergeResults() {
+    for (const url of inverse.urls) URL.revokeObjectURL(url);
+    inverse.urls = [];
+    byId('mergeResults').replaceChildren();
+  }
+
+  function setMode(mode) {
+    if (busy || inverse.mode === mode) return;
+    inverse.mode = mode;
+    inverse.loadId++;
+    clearMergeResults();
+    inverse.sheets = [];
+    inverse.groupCount = 1;
+    state.loaded = false;
+    state.rows = [];
+    state.header = [];
+    state.fileName = '';
+    byId('sheetList').replaceChildren();
+    byId('mergeBtn').disabled = true;
+    dom.fileInput.value = '';
+    dom.fileInput.accept = mode === 'forward'
+      ? '.csv,.tsv,.txt,text/csv,text/plain'
+      : '.xlsx,.xls,.xlsm,.xlsb';
+    byId('forwardMode').setAttribute('aria-pressed', String(mode === 'forward'));
+    byId('inverseMode').setAttribute('aria-pressed', String(mode === 'inverse'));
+    byId('splitOptions').hidden = mode !== 'forward';
+    byId('mergeOptions').hidden = mode !== 'inverse';
+    byId('inputFileLabel').textContent = mode === 'forward' ? 'Input CSV file' : 'Input Excel workbook';
+    dom.dropzone.querySelector('.big').textContent = mode === 'forward'
+      ? 'Drop a CSV here, or click to browse' : 'Drop an Excel workbook here, or click to browse';
+    dom.dropzone.querySelector('.hint').textContent = mode === 'forward'
+      ? 'Comma, semicolon, tab and pipe delimited files are supported'
+      : 'Excel workbooks (.xlsx, .xls, .xlsm, .xlsb)';
+    dom.fileName.textContent = 'No file selected';
+    dom.dropzone.classList.remove('has-file');
+    dom.fileMeta.hidden = true;
+    dom.splitMeta.hidden = true;
+    dom.splitColumn.disabled = true;
+    dom.sortColumn.disabled = true;
+    dom.runBtn.hidden = mode !== 'forward';
+    log(mode === 'forward' ? 'CSV to XLSX mode.' : 'XLSX to CSV mode.', 'step');
+  }
+
+  async function loadWorkbook(file) {
+    if (!file || busy) return;
+    const loadId = ++inverse.loadId;
+    clearMergeResults();
+    inverse.sheets = [];
+    inverse.groupCount = 1;
+    byId('sheetList').replaceChildren();
+    byId('mergeBtn').disabled = true;
+    dom.fileMeta.hidden = true;
+    dom.dropzone.classList.remove('has-file');
+    dom.fileName.textContent = 'Reading workbook…';
+    log('Reading workbook “' + file.name + '”…');
+    try {
+      if (typeof XLSX === 'undefined') throw new Error('The Excel library did not load. Check your connection and reload.');
+      const bytes = await file.arrayBuffer();
+      if (loadId !== inverse.loadId || inverse.mode !== 'inverse') return;
+      const workbook = XLSX.read(bytes, {type: 'array', cellDates: false});
+      const sheets = workbook.SheetNames.map((name) => {
+        // Formatted text preserves displayed dates and leading-zero number formats.
+        const grid = XLSX.utils.sheet_to_json(workbook.Sheets[name], {
+          header: 1, raw: false, defval: '', blankrows: false
+        });
+        const header = (grid[0] || []).map((v, i) => String(v).trim() || 'Column ' + (i + 1));
+        const rows = grid.slice(1);
+        return {name, header, rows, group: 1};
+      });
+      if (!sheets.length) throw new Error('The workbook contains no sheets.');
+      inverse.sheets = sheets;
+      state.fileName = file.name;
+      dom.fileName.textContent = file.name;
+      dom.dropzone.classList.add('has-file');
+      dom.fileMeta.textContent = sheets.length + ' sheets loaded.';
+      dom.fileMeta.hidden = false;
+      renderSheetList();
+      byId('mergeBtn').disabled = false;
+      log('Loaded ' + sheets.length + ' sheets.', 'ok');
+    } catch (err) {
+      if (loadId !== inverse.loadId || inverse.mode !== 'inverse') return;
+      dom.fileName.textContent = 'No file selected';
+      log('Error reading workbook: ' + err.message, 'err');
+    } finally {
+      if (loadId === inverse.loadId) dom.fileInput.value = '';
+    }
+  }
+
+  function renderSheetList() {
+    const list = byId('sheetList');
+    list.replaceChildren();
+    inverse.sheets.forEach((sheet, i) => {
+      const row = document.createElement('div');
+      row.className = 'sheet-row';
+      const label = document.createElement('span');
+      label.textContent = sheet.name + ' · ' + sheet.rows.length.toLocaleString() + ' rows';
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Output group for ' + sheet.name);
+      select.add(new Option('Exclude', '0'));
+      for (let g = 1; g <= inverse.groupCount; g++) select.add(new Option('CSV group ' + g, String(g)));
+      select.value = String(sheet.group);
+      select.addEventListener('change', () => {
+        inverse.sheets[i].group = Number(select.value);
+        clearMergeResults();
+      });
+      row.append(label, select);
+      list.append(row);
+    });
+  }
+
+  function mergeSheets(sheets) {
+    // A repeated header is matched by its occurrence within each sheet.
+    const columns = [];
+    const columnIndex = new Map();
+    const mappings = sheets.map((sheet) => {
+      const occurrences = new Map();
+      return sheet.header.map((name) => {
+        const occurrence = (occurrences.get(name) || 0) + 1;
+        occurrences.set(name, occurrence);
+        const key = JSON.stringify([name, occurrence]);
+        if (!columnIndex.has(key)) {
+          columnIndex.set(key, columns.length);
+          columns.push(name);
+        }
+        return columnIndex.get(key);
+      });
+    });
+    const names = new Set(columns.map((name) => name.toLowerCase()));
+    let sheetColumn = '_Sheet';
+    for (let n = 2; names.has(sheetColumn.toLowerCase()); n++) sheetColumn = '_Sheet' + n;
+    const result = [[...columns, sheetColumn]];
+    sheets.forEach((sheet, si) => {
+      for (const row of sheet.rows) {
+        const out = Array(columns.length).fill('');
+        mappings[si].forEach((target, source) => { out[target] = row[source] == null ? '' : String(row[source]); });
+        out.push(sheet.name);
+        result.push(out);
+      }
+    });
+    return result;
+  }
+
+  function csvText(rows) {
+    const escape = (value) => {
+      const text = String(value == null ? '' : value);
+      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    return rows.map((row) => row.map(escape).join(',')).join('\r\n') + '\r\n';
+  }
+
+  function generateCsvs() {
+    clearMergeResults();
+    const groups = new Map();
+    for (const sheet of inverse.sheets) {
+      if (!sheet.group) continue;
+      if (!groups.has(sheet.group)) groups.set(sheet.group, []);
+      groups.get(sheet.group).push(sheet);
+    }
+    if (!groups.size) {
+      log('Assign at least one sheet to a CSV group.', 'err');
+      return;
+    }
+    const base = state.fileName.replace(/\.[^.]+$/, '') || 'workbook';
+    for (const [group, sheets] of groups) {
+      const rows = mergeSheets(sheets);
+      const blob = new Blob(['\uFEFF', csvText(rows)], {type: 'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      inverse.urls.push(url);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = base + '_group_' + group + '.csv';
+      link.textContent = 'Download ' + link.download + ' (' + (rows.length - 1).toLocaleString() + ' rows)';
+      byId('mergeResults').append(link);
+      log('Prepared ' + link.download + ' from ' + sheets.length + ' sheet(s).', 'ok');
+    }
+    if (groups.size === 1) byId('mergeResults').querySelector('a').click();
+  }
+
+  byId('forwardMode').addEventListener('click', () => setMode('forward'));
+  byId('inverseMode').addEventListener('click', () => setMode('inverse'));
+  byId('addGroup').addEventListener('click', () => {
+    if (!inverse.sheets.length) return;
+    inverse.groupCount++;
+    clearMergeResults();
+    renderSheetList();
+  });
+  byId('mergeBtn').addEventListener('click', generateCsvs);
 
   /* ==========================================================================
      Event wiring
